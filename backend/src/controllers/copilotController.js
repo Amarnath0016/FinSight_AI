@@ -15,8 +15,8 @@ const chatWithCopilot = asyncHandler(async (req, res) => {
   const { isSafe, sanitized, warning } = sanitizePrompt(message);
   const userPrompt = isSafe ? message.trim() : sanitized;
 
-  // Retrieve user-isolated context
-  const context = await buildGroundedContext(req.user.id, req.user);
+  // Retrieve user-isolated context using dynamic intent router
+  const context = await buildGroundedContext(req.user.id, req.user, userPrompt);
 
   // Generate grounded answer
   const aiResponse = await askCopilot(userPrompt, context);

@@ -2,6 +2,8 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import { Link, useLocation } from "react-router-dom";
 import Navbar from "../components/layout/Navbar";
 import Sidebar from "../components/layout/Sidebar";
+import Modal from "../components/ui/Modal";
+import Button from "../components/ui/Button";
 import {
   sendCopilotMessage,
   getCopilotHistory,
@@ -9,12 +11,14 @@ import {
 } from "../services/api";
 
 const SUGGESTED_QUESTIONS = [
-  "What is my financial health score and how can I improve it?",
-  "Where did my money go? Show top spending categories.",
-  "What is my savings rate and cash flow surplus?",
-  "What if I simulate cutting my expenses by 20%?",
-  "Explain the 50/30/20 budgeting rule.",
-  "Do I have any mutual fund or stock investments recorded?",
+  { label: "📊 Health Score", query: "What is my financial health score and how can I improve it?" },
+  { label: "💳 Top Spending", query: "Where did my money go? Show my top spending categories." },
+  { label: "🛡️ Flagged Anomalies", query: "Do I have any anomalous or unusual transactions flagged?" },
+  { label: "📈 3-Month Forecast", query: "What is my spending forecast for the next 3 months?" },
+  { label: "💡 20% Expense Cut", query: "What if I simulate cutting my expenses by 20%?" },
+  { label: "📖 50/30/20 Rule", query: "Explain the 50/30/20 budgeting rule and how it applies to my data." },
+  { label: "🏔️ Debt Avalanche", query: "Explain the debt avalanche method vs debt snowball." },
+  { label: "💰 Emergency Fund", query: "How much should I keep in my emergency fund?" },
 ];
 
 function formatMessageContent(content) {
@@ -22,7 +26,7 @@ function formatMessageContent(content) {
   return content.split("\n").map((line, idx) => {
     if (line.startsWith("### ")) {
       return (
-        <h4 key={idx} style={{ color: "#34d399", margin: "12px 0 6px" }}>
+        <h4 key={idx} style={{ color: "#34d399", margin: "14px 0 6px", fontSize: "15px", fontWeight: "700" }}>
           {line.replace("### ", "")}
         </h4>
       );
@@ -39,6 +43,13 @@ function formatMessageContent(content) {
         <li key={idx} style={{ marginLeft: "18px", marginBottom: "4px" }}>
           {renderFormattedText(line.replace(/^\d+\.\s+/, ""))}
         </li>
+      );
+    }
+    if (line.startsWith("*") && line.endsWith("*") && line.length > 2) {
+      return (
+        <p key={idx} style={{ fontSize: "12px", color: "#94a3b8", fontStyle: "italic", margin: "8px 0 4px" }}>
+          {line.slice(1, -1)}
+        </p>
       );
     }
     if (line.trim() === "") {
@@ -69,6 +80,9 @@ function Copilot() {
   const [loading, setLoading] = useState(false);
   const [historyLoading, setHistoryLoading] = useState(true);
   const [error, setError] = useState("");
+  const [showClearModal, setShowClearModal] = useState(false);
+  const [clearing, setClearing] = useState(false);
+
   const messagesEndRef = useRef(null);
   const location = useLocation();
   const initialPromptProcessed = useRef(false);
@@ -87,8 +101,9 @@ function Copilot() {
               role: "assistant",
               content:
                 "Hello! I am your **FinSight AI Copilot**.\n\n" +
-                "I am directly grounded on your recorded MongoDB transactions. You can ask me to explain your **Health Score**, break down your **Spending Categories**, check your **Savings Rate**, or explain general budgeting rules like **50/30/20**.\n\n" +
-                "Click one of the suggested prompts below or type your question!",
+                "I am grounded directly on your recorded transactions and financial profile with zero hallucinations. " +
+                "You can ask me to analyze your **Financial Health Score**, break down your **Spending Categories**, check for **Anomalous Transactions**, explore your **3-Month Cash Flow Forecast**, or explain financial frameworks like the **50/30/20 Rule**.\n\n" +
+                "Select a suggested prompt below or type your question!",
               source: "system",
               timestamp: new Date(),
             },
@@ -143,9 +158,9 @@ function Copilot() {
     }
   }, [location.state, historyLoading, handleSend]);
 
-  async function handleClearHistory() {
-    if (!window.confirm("Are you sure you want to clear your Copilot chat history?")) return;
+  async function handleConfirmClearHistory() {
     try {
+      setClearing(true);
       await clearCopilotHistory();
       setMessages([
         {
@@ -155,60 +170,128 @@ function Copilot() {
           timestamp: new Date(),
         },
       ]);
+      setShowClearModal(false);
     } catch (err) {
       setError(err.message || "Failed to clear history.");
+    } finally {
+      setClearing(false);
     }
   }
 
   const getSourceBadge = (source) => {
-    if (source === "user_data") {
-      return (
-        <span
-          style={{
-            fontSize: "11px",
-            padding: "2px 8px",
-            borderRadius: "12px",
-            background: "rgba(52, 211, 153, 0.15)",
-            color: "#34d399",
-            fontWeight: "600",
-            border: "1px solid rgba(52, 211, 153, 0.3)",
-          }}
-        >
-          ✓ Grounded in your data
-        </span>
-      );
+    switch (source) {
+      case "user_data":
+        return (
+          <span
+            style={{
+              fontSize: "11px",
+              padding: "2px 8px",
+              borderRadius: "12px",
+              background: "rgba(52, 211, 153, 0.15)",
+              color: "#34d399",
+              fontWeight: "600",
+              border: "1px solid rgba(52, 211, 153, 0.3)",
+            }}
+          >
+            ✓ Grounded in your data
+          </span>
+        );
+      case "ml_anomalies":
+        return (
+          <span
+            style={{
+              fontSize: "11px",
+              padding: "2px 8px",
+              borderRadius: "12px",
+              background: "rgba(245, 158, 11, 0.15)",
+              color: "#f59e0b",
+              fontWeight: "600",
+              border: "1px solid rgba(245, 158, 11, 0.3)",
+            }}
+          >
+            🛡️ Anomaly Detection
+          </span>
+        );
+      case "ml_forecast":
+        return (
+          <span
+            style={{
+              fontSize: "11px",
+              padding: "2px 8px",
+              borderRadius: "12px",
+              background: "rgba(168, 85, 247, 0.15)",
+              color: "#c084fc",
+              fontWeight: "600",
+              border: "1px solid rgba(168, 85, 247, 0.3)",
+            }}
+          >
+            📈 ML Forecast Model
+          </span>
+        );
+      case "simulation_engine":
+        return (
+          <span
+            style={{
+              fontSize: "11px",
+              padding: "2px 8px",
+              borderRadius: "12px",
+              background: "rgba(56, 189, 248, 0.15)",
+              color: "#38bdf8",
+              fontWeight: "600",
+              border: "1px solid rgba(56, 189, 248, 0.3)",
+            }}
+          >
+            ∿ Scenario Engine
+          </span>
+        );
+      case "general_education":
+        return (
+          <span
+            style={{
+              fontSize: "11px",
+              padding: "2px 8px",
+              borderRadius: "12px",
+              background: "rgba(96, 165, 250, 0.15)",
+              color: "#60a5fa",
+              fontWeight: "600",
+              border: "1px solid rgba(96, 165, 250, 0.3)",
+            }}
+          >
+            📖 Financial Education (RAG)
+          </span>
+        );
+      case "hybrid":
+        return (
+          <span
+            style={{
+              fontSize: "11px",
+              padding: "2px 8px",
+              borderRadius: "12px",
+              background: "rgba(129, 140, 248, 0.15)",
+              color: "#818cf8",
+              fontWeight: "600",
+              border: "1px solid rgba(129, 140, 248, 0.3)",
+            }}
+          >
+            ✧ Grounded Intelligence
+          </span>
+        );
+      default:
+        return (
+          <span
+            style={{
+              fontSize: "11px",
+              padding: "2px 8px",
+              borderRadius: "12px",
+              background: "rgba(148, 163, 184, 0.15)",
+              color: "#94a3b8",
+              fontWeight: "600",
+            }}
+          >
+            ✧ FinSight System
+          </span>
+        );
     }
-    if (source === "general_education") {
-      return (
-        <span
-          style={{
-            fontSize: "11px",
-            padding: "2px 8px",
-            borderRadius: "12px",
-            background: "rgba(96, 165, 250, 0.15)",
-            color: "#60a5fa",
-            fontWeight: "600",
-            border: "1px solid rgba(96, 165, 250, 0.3)",
-          }}
-        >
-          📖 Financial Education (RAG)
-        </span>
-      );
-    }
-    return (
-      <span
-        style={{
-          fontSize: "11px",
-          padding: "2px 8px",
-          borderRadius: "12px",
-          background: "rgba(148, 163, 184, 0.15)",
-          color: "#94a3b8",
-          fontWeight: "600",
-        }}
-      >
-        ✧ FinSight System
-      </span>
-    );
   };
 
   return (
@@ -231,11 +314,11 @@ function Copilot() {
             <div style={{ display: "flex", gap: "10px", alignItems: "center" }}>
               <button
                 type="button"
-                onClick={handleClearHistory}
+                onClick={() => setShowClearModal(true)}
                 className="secondary-btn"
                 style={{ fontSize: "12px", padding: "6px 12px" }}
               >
-                Clear History
+                Clear Conversation
               </button>
               <Link to="/" className="secondary-btn" style={{ textDecoration: "none", fontSize: "12px", padding: "6px 12px" }}>
                 ← Dashboard
@@ -323,10 +406,65 @@ function Copilot() {
                 })
               )}
 
+              {/* Typing Indicator */}
               {loading && (
-                <div style={{ display: "flex", alignItems: "center", gap: "8px", color: "#94a3b8", padding: "8px 0" }}>
-                  <div className="status-dot" style={{ animation: "pulse 1s infinite" }} />
-                  <span style={{ fontSize: "13px" }}>Analyzing your financial context...</span>
+                <div
+                  style={{
+                    display: "flex",
+                    flexDirection: "column",
+                    alignItems: "flex-start",
+                    maxWidth: "60%",
+                    alignSelf: "flex-start",
+                  }}
+                >
+                  <div
+                    style={{
+                      background: "#131f33",
+                      border: "1px solid #202c3d",
+                      borderRadius: "16px 16px 16px 2px",
+                      padding: "12px 18px",
+                      boxShadow: "0 4px 12px rgba(0, 0, 0, 0.2)",
+                    }}
+                  >
+                    <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "6px" }}>
+                      <span style={{ fontSize: "12px", fontWeight: "700", color: "#34d399" }}>
+                        FinSight Copilot
+                      </span>
+                      <span style={{ fontSize: "11px", color: "#94a3b8" }}>is thinking...</span>
+                    </div>
+                    <div style={{ display: "flex", gap: "6px", alignItems: "center", padding: "4px 0" }}>
+                      <span
+                        style={{
+                          width: "8px",
+                          height: "8px",
+                          borderRadius: "50%",
+                          background: "#34d399",
+                          display: "inline-block",
+                          animation: "copilotPulse 1.4s infinite ease-in-out both",
+                        }}
+                      />
+                      <span
+                        style={{
+                          width: "8px",
+                          height: "8px",
+                          borderRadius: "50%",
+                          background: "#34d399",
+                          display: "inline-block",
+                          animation: "copilotPulse 1.4s infinite ease-in-out both 0.2s",
+                        }}
+                      />
+                      <span
+                        style={{
+                          width: "8px",
+                          height: "8px",
+                          borderRadius: "50%",
+                          background: "#34d399",
+                          display: "inline-block",
+                          animation: "copilotPulse 1.4s infinite ease-in-out both 0.4s",
+                        }}
+                      />
+                    </div>
+                  </div>
                 </div>
               )}
               <div ref={messagesEndRef} />
@@ -344,33 +482,38 @@ function Copilot() {
                 whiteSpace: "nowrap",
               }}
             >
-              {SUGGESTED_QUESTIONS.map((q, i) => (
+              {SUGGESTED_QUESTIONS.map((item, i) => (
                 <button
                   key={i}
                   type="button"
-                  onClick={() => handleSend(q)}
+                  onClick={() => handleSend(item.query)}
                   disabled={loading}
                   style={{
                     background: "#131f33",
                     border: "1px solid #202c3d",
                     color: "#94a3b8",
-                    padding: "6px 12px",
+                    padding: "6px 14px",
                     borderRadius: "16px",
                     fontSize: "12px",
                     cursor: "pointer",
                     flexShrink: 0,
                     transition: "all 0.2s",
+                    display: "flex",
+                    alignItems: "center",
+                    gap: "6px",
                   }}
                   onMouseOver={(e) => {
                     e.currentTarget.style.color = "#34d399";
                     e.currentTarget.style.borderColor = "#34d399";
+                    e.currentTarget.style.background = "rgba(52, 211, 153, 0.08)";
                   }}
                   onMouseOut={(e) => {
                     e.currentTarget.style.color = "#94a3b8";
                     e.currentTarget.style.borderColor = "#202c3d";
+                    e.currentTarget.style.background = "#131f33";
                   }}
                 >
-                  {q}
+                  {item.label}
                 </button>
               ))}
             </div>
@@ -393,7 +536,7 @@ function Copilot() {
                 type="text"
                 value={input}
                 onChange={(e) => setInput(e.target.value.slice(0, 500))}
-                placeholder="Ask about your health score, top spending, or budgeting rules..."
+                placeholder="Ask about your health score, top spending, anomalies, or budgeting rules..."
                 disabled={loading}
                 style={{
                   flex: 1,
@@ -417,7 +560,50 @@ function Copilot() {
             </form>
           </div>
         </section>
+
+        {/* Clear History Confirmation Modal */}
+        <Modal
+          isOpen={showClearModal}
+          onClose={() => setShowClearModal(false)}
+          title="Clear Conversation History"
+          description="Are you sure you want to permanently clear your conversation with the AI Copilot? All messages in this thread will be deleted from your profile."
+          footer={
+            <div style={{ display: "flex", gap: "10px", justifyContent: "flex-end" }}>
+              <Button
+                variant="ghost"
+                onClick={() => setShowClearModal(false)}
+                disabled={clearing}
+              >
+                Cancel
+              </Button>
+              <Button
+                variant="danger"
+                onClick={handleConfirmClearHistory}
+                isLoading={clearing}
+              >
+                Clear All Messages
+              </Button>
+            </div>
+          }
+        >
+          <p style={{ color: "#94a3b8", fontSize: "14px", margin: 0 }}>
+            This action cannot be undone. Starting a fresh conversation allows you to query updated transactions without prior context bias.
+          </p>
+        </Modal>
       </main>
+
+      <style>{`
+        @keyframes copilotPulse {
+          0%, 80%, 100% {
+            transform: scale(0.6);
+            opacity: 0.4;
+          }
+          40% {
+            transform: scale(1.1);
+            opacity: 1;
+          }
+        }
+      `}</style>
     </div>
   );
 }
