@@ -465,7 +465,31 @@ function Transactions() {
                         }}
                       >
                         <td style={{ padding: "12px 16px", fontSize: "0.9rem", whiteSpace: "nowrap" }}>{tx.date}</td>
-                        <td style={{ padding: "12px 16px", fontSize: "0.95rem", fontWeight: "500" }}>{tx.title}</td>
+                        <td style={{ padding: "12px 16px", fontSize: "0.95rem", fontWeight: "500" }}>
+                          <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+                            <span>{tx.title}</span>
+                            {tx.isAnomaly && (
+                              <span
+                                title={tx.anomalyReason || `Flagged as spending anomaly (Score: ${tx.anomalyScore || "N/A"})`}
+                                style={{
+                                  display: "inline-flex",
+                                  alignItems: "center",
+                                  gap: "4px",
+                                  background: "rgba(239, 68, 68, 0.15)",
+                                  color: "#ef4444",
+                                  border: "1px solid rgba(239, 68, 68, 0.35)",
+                                  padding: "2px 7px",
+                                  borderRadius: "12px",
+                                  fontSize: "0.75rem",
+                                  fontWeight: "600",
+                                  cursor: "help",
+                                }}
+                              >
+                                ⚠️ Anomaly{tx.anomalyScore ? ` (${tx.anomalyScore})` : ""}
+                              </span>
+                            )}
+                          </div>
+                        </td>
                         <td style={{ padding: "12px 16px", fontSize: "0.9rem", color: "var(--muted, #9ca3af)" }}>
                           {tx.merchant || "—"}
                         </td>

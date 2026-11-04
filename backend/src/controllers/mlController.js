@@ -6,6 +6,7 @@ const {
   DISCRETIONARY_CATEGORIES,
   requestRiskClassification,
   requestRiskModelInfo,
+  requestAnomalyDetection,
 } = require("../services/ml.service");
 
 /**
@@ -143,9 +144,125 @@ const getRiskModelDiagnostics = asyncHandler(async (req, res) => {
   return res.status(200).json(diagnostics);
 });
 
+/**
+ * @route   POST /api/ml/anomalies
+ * @desc    Reads user transactions, runs anomaly detection (IsolationForest or ZScore fallback),
+ *          and updates isAnomaly, anomalyScore, anomalyReason on Transaction records.
+ * @access  Private (JWT protected)
+ */
+const detectUserAnomalies = asyncHandler(async (req, res) => {
+  const userId = req.user.id;
+  const transactions = await Transaction.find({ userId }).lean();
+
+  if (!transactions || transactions.length === 0) {
+    return res.status(200).json({
+      success: true,
+      count: 0,
+      total_analyzed: 0,
+      anomalies: [],
+      method: "None",
+      message: "No transactions found to analyze.",
+    });
+  }
+
+  const txPayload = transactions.map((tx) => ({
+    id: tx._id.toString(),
+    amount: tx.amount,
+    category: tx.category,
+    date: tx.date,
+    merchant: tx.merchant || "",
+    title: tx.title || "",
+    type: tx.type || "expense",
+  }));
+
+  const mlResult = await requestAnomalyDetection(txPayload);
+
+  const flaggedMap = new Map();
+  for (const item of mlResult.flagged_transactions || []) {
+    flaggedMap.set(String(item.id), item);
+  }
+
+  // Update transactions in DB while respecting user feedback
+  const bulkOps = [];
+  for (const tx of transactions) {
+    const txIdStr = tx._id.toString();
+    const isMarkedNormal = tx.anomalyFeedback === "marked_normal";
+
+    if (flaggedMap.has(txIdStr) && !isMarkedNormal) {
+      const flaggedInfo = flaggedMap.get(txIdStr);
+      bulkOps.push({
+        updateOne: {
+          filter: { _id: tx._id, userId },
+          update: {
+            $set: {
+              isAnomaly: true,
+              anomalyScore: flaggedInfo.anomaly_score,
+              anomalyReason: flaggedInfo.reason,
+            },
+          },
+        },
+      });
+    } else if (!isMarkedNormal && tx.isAnomaly) {
+      bulkOps.push({
+        updateOne: {
+          filter: { _id: tx._id, userId },
+          update: {
+            $set: {
+              isAnomaly: false,
+              anomalyScore: 0,
+              anomalyReason: "",
+            },
+          },
+        },
+      });
+    }
+  }
+
+  if (bulkOps.length > 0) {
+    await Transaction.bulkWrite(bulkOps);
+  }
+
+  // Return currently flagged anomalies
+  const currentFlagged = await Transaction.find({
+    userId,
+    isAnomaly: true,
+  }).sort({ date: -1, anomalyScore: -1 }).lean();
+
+  return res.status(200).json({
+    success: true,
+    method: mlResult.method || "IsolationForest",
+    total_analyzed: transactions.length,
+    count: currentFlagged.length,
+    anomalies: currentFlagged,
+    source: mlResult.source || "python-ml",
+    warning: mlResult.warning,
+  });
+});
+
+/**
+ * @route   GET /api/ml/anomalies
+ * @desc    Fetch flagged anomalies for the authenticated user
+ * @access  Private (JWT protected)
+ */
+const getUserAnomalies = asyncHandler(async (req, res) => {
+  const userId = req.user.id;
+  const flagged = await Transaction.find({
+    userId,
+    isAnomaly: true,
+  }).sort({ date: -1, anomalyScore: -1 }).lean();
+
+  return res.status(200).json({
+    success: true,
+    count: flagged.length,
+    anomalies: flagged,
+  });
+});
+
 module.exports = {
   classifyUserRisk,
   getLatestUserRisk,
   getRiskModelDiagnostics,
   extractRiskFeaturesFromTransactions,
+  detectUserAnomalies,
+  getUserAnomalies,
 };

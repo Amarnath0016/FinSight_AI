@@ -316,6 +316,104 @@ async function requestRiskModelInfo(customUrl) {
   }
 }
 
+async function requestAnomalyDetection(transactions = [], customUrl) {
+  const serviceUrl = customUrl || process.env.ML_SERVICE_URL || "http://127.0.0.1:8000";
+
+  try {
+    const data = await requestWithRetry(
+      `${serviceUrl}/anomalies/detect`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-API-Key": ML_API_KEY,
+        },
+        body: JSON.stringify({ transactions }),
+      },
+      2,
+      150
+    );
+
+    return {
+      available: true,
+      source: "python-ml",
+      ...data,
+    };
+  } catch (error) {
+    // Resilient fallback anomaly detection in Node.js when Python service is offline
+    const catAmounts = {};
+    for (const tx of transactions) {
+      const amt = Number(tx.amount) || 0;
+      const cat = String(tx.category || "Uncategorized").trim();
+      if (!catAmounts[cat]) catAmounts[cat] = [];
+      catAmounts[cat].push(amt);
+    }
+
+    const catStats = {};
+    for (const [cat, amounts] of Object.entries(catAmounts)) {
+      const mean = amounts.reduce((a, b) => a + b, 0) / amounts.length;
+      const variance = amounts.reduce((s, a) => s + Math.pow(a - mean, 2), 0) / amounts.length;
+      const std = Math.sqrt(variance);
+      catStats[cat] = { mean, std };
+    }
+
+    const flagged = [];
+    const all = [];
+
+    for (let i = 0; i < transactions.length; i++) {
+      const tx = transactions[i];
+      const amt = Number(tx.amount) || 0;
+      const cat = String(tx.category || "Uncategorized").trim();
+      const stats = catStats[cat] || { mean: amt, std: 1 };
+      const ratio = stats.mean > 0 ? amt / stats.mean : 1.0;
+      const z = stats.std > 0 ? (amt - stats.mean) / stats.std : 0;
+
+      const isAnomaly = (ratio >= 3.0 && amt >= 1000) || z >= 2.5;
+      const score = isAnomaly
+        ? Math.min(98, Math.max(65, Math.round(65 + z * 8 + (ratio - 2) * 4)))
+        : Math.min(55, Math.max(10, Math.round(15 + Math.max(0, z) * 10)));
+
+      const reason = isAnomaly
+        ? `Amount (₹${amt.toLocaleString("en-IN")}) is ${ratio.toFixed(1)}x your usual ${cat} spending`
+        : "Normal transaction";
+
+      const item = {
+        id: String(tx.id || tx._id || `tx_${i}`),
+        amount: amt,
+        category: cat,
+        date: tx.date || "",
+        merchant: tx.merchant || tx.title || "",
+        title: tx.title || "",
+        is_anomaly: isAnomaly,
+        anomaly_score: score,
+        reason,
+        features: {
+          amount: amt,
+          zscore_category: Math.round(z * 100) / 100,
+          ratio_to_category_mean: Math.round(ratio * 100) / 100,
+        },
+      };
+
+      all.push(item);
+      if (isAnomaly) {
+        flagged.push(item);
+      }
+    }
+
+    return {
+      success: true,
+      available: false,
+      source: "heuristic-fallback",
+      warning: "Python ML microservice offline. Serving heuristic anomaly estimation.",
+      method: "Heuristic-ZScore",
+      total_analyzed: transactions.length,
+      anomalies_detected: flagged.length,
+      flagged_transactions: flagged,
+      all_transactions: all,
+    };
+  }
+}
+
 module.exports = {
   DISCRETIONARY_CATEGORIES,
   computeUserSpendingFeatures,
@@ -323,4 +421,5 @@ module.exports = {
   requestPcaPoints,
   requestRiskClassification,
   requestRiskModelInfo,
+  requestAnomalyDetection,
 };

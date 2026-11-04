@@ -4,6 +4,7 @@ const {
   addTransaction,
   updateTransaction,
   deleteTransaction,
+  updateAnomalyFeedback,
 } = require("../controllers/transactionController");
 const { protect } = require("../middleware/auth.middleware");
 const validate = require("../middleware/validate.middleware");
@@ -18,5 +19,6 @@ router.get("/", getTransactions);
 router.post("/", validate(transactionSchema), addTransaction);
 router.put("/:id", validate(transactionSchema), updateTransaction);
 router.delete("/:id", deleteTransaction);
+router.patch("/:id/anomaly-feedback", updateAnomalyFeedback);
 
 module.exports = router;

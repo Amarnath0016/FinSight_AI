@@ -4,6 +4,8 @@ const {
   classifyUserRisk,
   getLatestUserRisk,
   getRiskModelDiagnostics,
+  detectUserAnomalies,
+  getUserAnomalies,
 } = require("../controllers/mlController");
 
 const router = express.Router();
@@ -14,5 +16,8 @@ router.use(protect);
 router.post("/risk", classifyUserRisk);
 router.get("/risk", getLatestUserRisk);
 router.get("/risk/model-info", getRiskModelDiagnostics);
+
+router.post("/anomalies", detectUserAnomalies);
+router.get("/anomalies", getUserAnomalies);
 
 module.exports = router;

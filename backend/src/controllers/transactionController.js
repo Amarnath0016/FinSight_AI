@@ -192,6 +192,40 @@ const deleteTransaction = asyncHandler(async (req, res) => {
   });
 });
 
+// PATCH /api/transactions/:id/anomaly-feedback (Mark transaction as normal / give feedback, IDOR protected)
+const updateAnomalyFeedback = asyncHandler(async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id)) {
+    throw ApiError.badRequest("Invalid transaction ID");
+  }
+
+  const { feedback = "marked_normal" } = req.body || {};
+
+  const transaction = await Transaction.findOneAndUpdate(
+    { _id: req.params.id, userId: req.user.id },
+    {
+      $set: {
+        isAnomaly: false,
+        anomalyFeedback: String(feedback).trim() || "marked_normal",
+        anomalyReason: "Marked as normal by user",
+      },
+    },
+    {
+      new: true,
+      runValidators: true,
+    }
+  );
+
+  if (!transaction) {
+    throw ApiError.notFound("Transaction not found");
+  }
+
+  return res.status(200).json({
+    success: true,
+    message: "Transaction marked as normal",
+    data: transaction,
+  });
+});
+
 module.exports = {
   validateTransaction,
   buildTransactionData,
@@ -199,4 +233,5 @@ module.exports = {
   addTransaction,
   updateTransaction,
   deleteTransaction,
+  updateAnomalyFeedback,
 };

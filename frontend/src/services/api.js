@@ -711,3 +711,66 @@ export async function getRiskModelDiagnostics() {
   return result;
 }
 
+// ----------------- Anomaly Detection API -----------------
+
+export async function detectAnomalies() {
+  const response = await fetch(`${API_BASE_URL}/api/ml/anomalies`, {
+    method: "POST",
+    headers: getAuthHeaders(),
+  });
+
+  if (response.status === 401) {
+    clearStoredToken();
+    window.location.href = "/login";
+    throw new Error("Session expired. Please log in again.");
+  }
+
+  const result = await response.json();
+  if (!response.ok) {
+    throw new Error(result.message || `Failed to run anomaly detection: ${response.status}`);
+  }
+
+  return result;
+}
+
+export async function getFlaggedAnomalies() {
+  const response = await fetch(`${API_BASE_URL}/api/ml/anomalies`, {
+    headers: getAuthHeaders(),
+  });
+
+  if (response.status === 401) {
+    clearStoredToken();
+    window.location.href = "/login";
+    throw new Error("Session expired. Please log in again.");
+  }
+
+  const result = await response.json();
+  if (!response.ok) {
+    throw new Error(result.message || `Failed to fetch anomalies: ${response.status}`);
+  }
+
+  return result;
+}
+
+export async function markAnomalyAsNormal(transactionId, feedback = "marked_normal") {
+  const response = await fetch(`${API_BASE_URL}/api/transactions/${transactionId}/anomaly-feedback`, {
+    method: "PATCH",
+    headers: getAuthHeaders(),
+    body: JSON.stringify({ feedback }),
+  });
+
+  if (response.status === 401) {
+    clearStoredToken();
+    window.location.href = "/login";
+    throw new Error("Session expired. Please log in again.");
+  }
+
+  const result = await response.json();
+  if (!response.ok) {
+    throw new Error(result.message || `Failed to update anomaly feedback: ${response.status}`);
+  }
+
+  return result;
+}
+
+

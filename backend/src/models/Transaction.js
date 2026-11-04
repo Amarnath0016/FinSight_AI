@@ -42,6 +42,27 @@ const transactionSchema = new mongoose.Schema(
       required: true,
       match: /^\d{4}-\d{2}-\d{2}$/,
     },
+    isAnomaly: {
+      type: Boolean,
+      default: false,
+      index: true,
+    },
+    anomalyScore: {
+      type: Number,
+      default: 0,
+      min: 0,
+      max: 100,
+    },
+    anomalyReason: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+    anomalyFeedback: {
+      type: String,
+      trim: true,
+      default: "",
+    },
   },
   {
     timestamps: true,
@@ -52,5 +73,6 @@ const transactionSchema = new mongoose.Schema(
 transactionSchema.index({ userId: 1, date: -1, createdAt: -1 });
 transactionSchema.index({ userId: 1, category: 1, date: -1 });
 transactionSchema.index({ userId: 1, type: 1, date: -1 });
+transactionSchema.index({ userId: 1, isAnomaly: 1, date: -1 });
 
 module.exports = mongoose.model("Transaction", transactionSchema);

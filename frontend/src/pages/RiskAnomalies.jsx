@@ -16,7 +16,18 @@ import {
   getRiskAssessment,
   recalculateRiskAssessment,
   getRiskModelDiagnostics,
+  detectAnomalies,
+  getFlaggedAnomalies,
+  markAnomalyAsNormal,
 } from "../services/api";
+
+function formatCurrency(amount) {
+  return new Intl.NumberFormat("en-IN", {
+    style: "currency",
+    currency: "INR",
+    maximumFractionDigits: 0,
+  }).format(amount || 0);
+}
 
 function RiskAnomalies() {
   const [assessment, setAssessment] = useState(null);
@@ -25,14 +36,22 @@ function RiskAnomalies() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
 
+  // Anomaly Detection State
+  const [anomalies, setAnomalies] = useState([]);
+  const [anomalyScanning, setAnomalyScanning] = useState(false);
+  const [anomalyMethod, setAnomalyMethod] = useState("");
+  const [anomalyMsg, setAnomalyMsg] = useState("");
+  const [actionInProgressId, setActionInProgressId] = useState(null);
+
   useEffect(() => {
     let ignore = false;
 
     async function loadData() {
       try {
-        const [riskRes, diagRes] = await Promise.allSettled([
+        const [riskRes, diagRes, anomRes] = await Promise.allSettled([
           getRiskAssessment(),
           getRiskModelDiagnostics(),
+          getFlaggedAnomalies(),
         ]);
 
         if (ignore) return;
@@ -45,6 +64,10 @@ function RiskAnomalies() {
 
         if (diagRes.status === "fulfilled") {
           setDiagnostics(diagRes.value || null);
+        }
+
+        if (anomRes.status === "fulfilled") {
+          setAnomalies(anomRes.value?.anomalies || []);
         }
       } catch (err) {
         if (!ignore) {
@@ -76,6 +99,40 @@ function RiskAnomalies() {
       setError(err.message || "Failed to recalculate risk assessment.");
     } finally {
       setRefreshing(false);
+    }
+  };
+
+  const handleScanAnomalies = async () => {
+    try {
+      setAnomalyScanning(true);
+      setAnomalyMsg("");
+      const res = await detectAnomalies();
+      if (res?.anomalies) {
+        setAnomalies(res.anomalies);
+        setAnomalyMethod(res.method || "IsolationForest");
+        setAnomalyMsg(
+          res.anomalies.length > 0
+            ? `Detected ${res.anomalies.length} spending outlier(s) using ${res.method || "IsolationForest"}.`
+            : "Scan complete: 0 anomalies detected."
+        );
+      }
+    } catch (err) {
+      setError(err.message || "Failed to scan for anomalies.");
+    } finally {
+      setAnomalyScanning(false);
+    }
+  };
+
+  const handleMarkAsNormal = async (txId) => {
+    try {
+      setActionInProgressId(txId);
+      await markAnomalyAsNormal(txId, "marked_normal");
+      setAnomalies((prev) => prev.filter((item) => (item._id || item.id) !== txId));
+      setAnomalyMsg("✓ Transaction marked as normal and excluded from active anomalies.");
+    } catch (err) {
+      setError(err.message || "Failed to mark transaction as normal.");
+    } finally {
+      setActionInProgressId(null);
     }
   };
 
@@ -580,6 +637,173 @@ function RiskAnomalies() {
                     ✓ <strong>Critical Safety Feature:</strong> The classifier achieves 100% sensitivity against severe misclassification (0 false-negatives between High and Low tiers).
                   </p>
                 </div>
+              </div>
+
+              {/* Flagged Spending Anomalies Panel */}
+              <div className="panel" style={{ marginTop: "1.5rem" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "12px", marginBottom: "1rem" }}>
+                  <div>
+                    <span className="eyebrow">UNSUPERVISED ANOMALY DETECTION · ISOLATION FOREST & Z-SCORE</span>
+                    <h3 style={{ margin: "4px 0 0" }}>Flagged Transaction Anomalies</h3>
+                    <p className="muted" style={{ fontSize: "13px", marginTop: "4px" }}>
+                      Identifies unusual outflow spikes, rare merchant interactions, and categorical outliers.
+                    </p>
+                  </div>
+                  <div style={{ display: "flex", gap: "10px", alignItems: "center" }}>
+                    {anomalyMethod && (
+                      <span
+                        style={{
+                          background: "rgba(59, 130, 246, 0.12)",
+                          border: "1px solid rgba(59, 130, 246, 0.3)",
+                          color: "#60a5fa",
+                          padding: "4px 10px",
+                          borderRadius: "16px",
+                          fontSize: "12px",
+                          fontWeight: "600",
+                        }}
+                      >
+                        Engine: {anomalyMethod}
+                      </span>
+                    )}
+                    <button
+                      onClick={handleScanAnomalies}
+                      disabled={anomalyScanning}
+                      className="primary-btn"
+                      style={{ padding: "8px 16px", fontSize: "13px" }}
+                    >
+                      {anomalyScanning ? "Scanning Transactions..." : "⚡ Scan for Anomalies"}
+                    </button>
+                  </div>
+                </div>
+
+                {anomalyMsg && (
+                  <div
+                    style={{
+                      background: "rgba(16, 185, 129, 0.12)",
+                      border: "1px solid rgba(16, 185, 129, 0.35)",
+                      color: "#10b981",
+                      padding: "10px 14px",
+                      borderRadius: "8px",
+                      fontSize: "13px",
+                      marginBottom: "1rem",
+                    }}
+                  >
+                    {anomalyMsg}
+                  </div>
+                )}
+
+                {anomalies.length === 0 ? (
+                  <div
+                    style={{
+                      padding: "24px",
+                      background: "rgba(16, 185, 129, 0.06)",
+                      border: "1px solid rgba(16, 185, 129, 0.2)",
+                      borderRadius: "8px",
+                      textAlign: "center",
+                      color: "var(--text-secondary, #94a3b8)",
+                      fontSize: "14px",
+                    }}
+                  >
+                    <div style={{ fontSize: "28px", marginBottom: "6px" }}>✓</div>
+                    <strong style={{ color: "var(--text-primary, #e2e8f0)" }}>
+                      No active transaction anomalies flagged
+                    </strong>
+                    <p style={{ margin: "4px 0 0", fontSize: "13px" }}>
+                      All recorded transactions fall within acceptable variance limits of your category history.
+                    </p>
+                  </div>
+                ) : (
+                  <div style={{ overflowX: "auto" }}>
+                    <table style={{ width: "100%", borderCollapse: "collapse", textAlign: "left", fontSize: "13px" }}>
+                      <thead>
+                        <tr style={{ borderBottom: "1px solid var(--border-card, #253246)" }}>
+                          <th style={{ padding: "10px 14px", color: "var(--text-secondary, #94a3b8)" }}>Date</th>
+                          <th style={{ padding: "10px 14px", color: "var(--text-secondary, #94a3b8)" }}>Transaction / Merchant</th>
+                          <th style={{ padding: "10px 14px", color: "var(--text-secondary, #94a3b8)" }}>Category</th>
+                          <th style={{ padding: "10px 14px", color: "var(--text-secondary, #94a3b8)" }}>Amount</th>
+                          <th style={{ padding: "10px 14px", color: "var(--text-secondary, #94a3b8)" }}>Outlier Score</th>
+                          <th style={{ padding: "10px 14px", color: "var(--text-secondary, #94a3b8)" }}>Detected Reason</th>
+                          <th style={{ padding: "10px 14px", color: "var(--text-secondary, #94a3b8)" }}>Feedback Action</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {anomalies.map((anom) => {
+                          const txId = anom._id || anom.id;
+                          const score = anom.anomalyScore || anom.anomaly_score || 70;
+                          const reason = anom.anomalyReason || anom.reason || "Unusual category deviation";
+                          return (
+                            <tr
+                              key={txId}
+                              style={{
+                                borderBottom: "1px solid var(--border-subtle, #1f2e46)",
+                                background: "rgba(239, 68, 68, 0.04)",
+                              }}
+                            >
+                              <td style={{ padding: "12px 14px", whiteSpace: "nowrap" }}>{anom.date}</td>
+                              <td style={{ padding: "12px 14px" }}>
+                                <strong>{anom.title || "Transaction"}</strong>
+                                {anom.merchant && (
+                                  <span style={{ display: "block", fontSize: "11px", color: "var(--text-secondary, #94a3b8)" }}>
+                                    {anom.merchant}
+                                  </span>
+                                )}
+                              </td>
+                              <td style={{ padding: "12px 14px" }}>
+                                <span
+                                  style={{
+                                    background: "rgba(255, 255, 255, 0.06)",
+                                    padding: "3px 8px",
+                                    borderRadius: "4px",
+                                    fontSize: "12px",
+                                  }}
+                                >
+                                  {anom.category}
+                                </span>
+                              </td>
+                              <td style={{ padding: "12px 14px", fontWeight: "700", color: "#ef4444" }}>
+                                {formatCurrency(anom.amount)}
+                              </td>
+                              <td style={{ padding: "12px 14px" }}>
+                                <span
+                                  style={{
+                                    background: score >= 80 ? "rgba(239, 68, 68, 0.2)" : "rgba(245, 158, 11, 0.2)",
+                                    color: score >= 80 ? "#ef4444" : "#f59e0b",
+                                    border: `1px solid ${score >= 80 ? "rgba(239, 68, 68, 0.4)" : "rgba(245, 158, 11, 0.4)"}`,
+                                    padding: "3px 8px",
+                                    borderRadius: "12px",
+                                    fontWeight: "700",
+                                    fontSize: "12px",
+                                  }}
+                                >
+                                  {score} / 100
+                                </span>
+                              </td>
+                              <td style={{ padding: "12px 14px", color: "var(--text-secondary, #94a3b8)", maxWidth: "280px" }}>
+                                {reason}
+                              </td>
+                              <td style={{ padding: "12px 14px" }}>
+                                <button
+                                  onClick={() => handleMarkAsNormal(txId)}
+                                  disabled={actionInProgressId === txId}
+                                  className="secondary-btn"
+                                  style={{
+                                    padding: "5px 10px",
+                                    fontSize: "12px",
+                                    cursor: "pointer",
+                                    whiteSpace: "nowrap",
+                                  }}
+                                  title="Mark this transaction as normal spending behavior"
+                                >
+                                  {actionInProgressId === txId ? "Saving..." : "✓ Mark as Normal"}
+                                </button>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
               </div>
 
               {/* Educational Methodology Card */}

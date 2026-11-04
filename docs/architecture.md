@@ -240,6 +240,24 @@ A supervised machine learning classifier predicting multi-class insolvency and d
 - **Frontend Visualization (`RiskAnomalies.jsx`):**
   - Displays predicted risk tier (Low/Medium/High), continuous risk index (0–100), softmax probability distribution, test-set confusion matrix, and relative feature importance ranking.
 
+### 6.6 Unsupervised Transaction Anomaly Detection
+An unsupervised isolation and statistical outlier detection engine identifying unusual expenditures, price creep, and rare merchant spikes:
+- **Engineered Features per Transaction (5 Dimensions):**
+  1. `amount`: Raw transaction amount in ₹.
+  2. `zscore_category`: Z-score standardization of amount relative to the user's category-specific mean and standard deviation.
+  3. `amount_to_category_mean_ratio`: Multiplier comparing amount against typical category spend (median/mean).
+  4. `day_of_week`: Day of transaction (0 = Monday, 6 = Sunday).
+  5. `merchant_frequency`: Normalized historical frequency of the merchant for the authenticated user.
+- **Dual-Mode Algorithm Pipeline:**
+  - **IsolationForest Mode ($\ge 30$ transactions):** Fits an `IsolationForest` on standardized 5D transaction vectors to capture complex multivariate interactions and isolation depth. Converts decision function to calibrated 0–100 scores.
+  - **Statistical Fallback Mode ($< 30$ transactions):** Evaluates category-specific and global Interquartile Range ($Q3 + 2.0 \times IQR$) and Z-score ($z \ge 2.5$) thresholds to prevent overfitting on sparse transaction logs.
+- **Explainability & Human Reasons:**
+  - Generates clear plain-English reasons (e.g. `"Amount (₹16,000) is 4.2x your usual Food spending"` or `"Unusually high amount for Travel (Z-score: 3.4σ above average)"`).
+- **Feedback Loop & User Isolation:**
+  - Users can click `"Mark as Normal"` on `RiskAnomalies.jsx` via `PATCH /api/transactions/:id/anomaly-feedback`, persisting `isAnomaly: false` and `anomalyFeedback: "marked_normal"`.
+  - The endpoint enforces strict IDOR protection (`userId: req.user.id`), preventing cross-user state mutation.
+  - Marked-normal transactions are automatically respected and excluded from future re-flagging.
+
 ## 7. Security Principles
 
 - Store password hashes, never plain-text passwords.

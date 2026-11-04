@@ -13,6 +13,8 @@ from app.schemas import (
     RiskFeatures,
     RiskPredictionResponse,
     RiskModelInfoResponse,
+    AnomalyDetectRequest,
+    AnomalyDetectResponse,
 )
 from app.model_loader import (
     load_artifacts,
@@ -23,6 +25,7 @@ from app.model_loader import (
 )
 from app.segmentation import predict_segmentation
 from app.risk_classifier import predict_risk
+from app.anomaly_detection import run_anomaly_detection
 
 API_KEY_NAME = "X-API-Key"
 api_key_header = APIKeyHeader(name=API_KEY_NAME, auto_error=False)
@@ -156,3 +159,17 @@ def get_risk_model_info(_key: str = Security(verify_api_key)):
         evaluation_metrics=meta.get("evaluation_metrics", {}),
         feature_importance_ranking=meta.get("feature_importance_ranking", []),
     )
+
+
+# ============================================================================
+# Anomaly Detection Endpoints
+# ============================================================================
+
+@app.post("/anomalies/detect", response_model=AnomalyDetectResponse)
+def detect_transaction_anomalies(request: AnomalyDetectRequest, _key: str = Security(verify_api_key)):
+    try:
+        tx_dicts = [tx.model_dump() for tx in request.transactions]
+        return run_anomaly_detection(tx_dicts, contamination=request.contamination)
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+

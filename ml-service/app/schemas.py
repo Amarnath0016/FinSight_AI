@@ -63,6 +63,46 @@ class AnomalyItem(BaseModel):
     reason: Optional[str] = None
 
 
+class TransactionInputItem(BaseModel):
+    id: Optional[str] = None
+    _id: Optional[str] = None
+    transaction_id: Optional[str] = None
+    amount: float = Field(..., ge=0, description="Transaction amount")
+    category: str = Field(default="Uncategorized", description="Category of transaction")
+    date: str = Field(default="2026-01-01", description="Date string YYYY-MM-DD")
+    merchant: Optional[str] = Field(default="", description="Merchant name")
+    title: Optional[str] = Field(default="", description="Transaction title")
+    type: Optional[str] = Field(default="expense", description="Transaction type")
+
+
+class AnomalyDetectRequest(BaseModel):
+    transactions: List[TransactionInputItem]
+    contamination: Optional[float] = Field(default=0.06, ge=0.01, le=0.5)
+
+
+class AnomalyFlaggedItem(BaseModel):
+    id: str
+    amount: float
+    category: str
+    date: str
+    merchant: Optional[str] = ""
+    title: Optional[str] = ""
+    is_anomaly: bool
+    anomaly_score: float
+    reason: str
+    features: Optional[Dict[str, Any]] = None
+
+
+class AnomalyDetectResponse(BaseModel):
+    success: bool = True
+    method: str
+    total_analyzed: int
+    anomalies_detected: int
+    flagged_transactions: List[AnomalyFlaggedItem]
+    all_transactions: Optional[List[AnomalyFlaggedItem]] = None
+
+
+
 class RiskFeatures(BaseModel):
     savings_rate: float = Field(..., description="Net savings rate fraction or percentage")
     debt_ratio: float = Field(default=0.0, ge=0.0, description="Debt to income ratio")
