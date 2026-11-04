@@ -1,21 +1,47 @@
-
 # Environment secrets
 .env
 .env.*
 !.env.example
+*.env
+!*.env.example
 
-# Node.js
+# Node.js & Builds
 node_modules/
+**/node_modules/
 dist/
+**/dist/
 build/
+**/build/
 coverage/
+**/coverage/
+.turbo/
 
-# Python
+# Python & Virtual Environments
 __pycache__/
+**/__pycache__/
 *.py[cod]
+*$py.class
 .venv/
+**/.venv/
 venv/
+**/venv/
+.pytest_cache/
+**/.pytest_cache/
+.coverage
+htmlcov/
+.tox/
+.nox/
 
-# macOS and logs
+# Testing & IDE Artifacts
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS & Log Files
 .DS_Store
+**/.DS_Store
 *.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*

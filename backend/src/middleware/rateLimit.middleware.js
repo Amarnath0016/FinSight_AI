@@ -22,7 +22,7 @@ const generalLimiter = rateLimit({
  */
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 10, // 10 attempts per 15-minute window
+  max: env.NODE_ENV === "test" ? 1000 : 10, // Generous limit in automated tests, strict 10 in production
   standardHeaders: true,
   legacyHeaders: false,
   message: {

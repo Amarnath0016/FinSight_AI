@@ -1,0 +1,525 @@
+openapi: 3.0.3
+info:
+  title: FinSight AI API
+  description: |
+    Production REST API documentation for FinSight AI — an advanced agentic personal finance intelligence platform.
+    Features include zero-trust JWT authentication, transaction ingestion & anomaly detection, pure-function financial health scoring, cash-flow forecasting, spending clustering, What-If simulation, and grounded AI Copilot reasoning.
+  version: 1.0.0
+  contact:
+    name: FinSight AI Engineering Team
+    url: https://github.com/amarnath-yadav/FinSight_AI
+
+servers:
+  - url: http://localhost:5001
+    description: Local Backend Service
+  - url: https://api.finsight.ai
+    description: Production Environment
+
+tags:
+  - name: Health
+    description: Service availability & system diagnostics
+  - name: Auth
+    description: User registration, authentication, and JWT lifecycle
+  - name: Transactions
+    description: Transaction record ingestion, pagination, and CRUD management
+  - name: Upload
+    description: Statement CSV upload validation, staging, and commitment
+  - name: Health Score
+    description: Pure-function weighted financial health scoring (0-100) & historical tracking
+  - name: Machine Learning
+    description: Risk classification, anomaly detection, Holt-Winters forecasting, and KMeans clustering
+  - name: AI Copilot
+    description: Grounded conversational financial reasoning, intent routing, and RAG knowledge retrieval
+  - name: Simulation
+    description: What-If scenario simulations, EMI affordability checks, and budget planning
+
+paths:
+  /api/health:
+    get:
+      tags: [Health]
+      summary: Service health check probe
+      description: Returns service uptime, database connectivity status, and timestamp.
+      responses:
+        "200":
+          description: Service is healthy and operational
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: online
+                  success:
+                    type: boolean
+                    example: true
+                  timestamp:
+                    type: string
+                    format: date-time
+
+  /api/auth/register:
+    post:
+      tags: [Auth]
+      summary: Register a new user account
+      description: Creates user credentials, generates access JWT and refresh token.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, email, password]
+              properties:
+                name:
+                  type: string
+                  example: Jane Doe
+                email:
+                  type: string
+                  format: email
+                  example: jane@example.com
+                password:
+                  type: string
+                  format: password
+                  minLength: 8
+                  example: SecurePass123!
+      responses:
+        "201":
+          description: User registered successfully
+        "400":
+          description: Validation error or duplicate email
+
+  /api/auth/login:
+    post:
+      tags: [Auth]
+      summary: Authenticate user credentials
+      description: Validates email and password, returning JWT access token and setting httpOnly refresh cookie.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email:
+                  type: string
+                  format: email
+                  example: jane@example.com
+                password:
+                  type: string
+                  format: password
+                  example: SecurePass123!
+      responses:
+        "200":
+          description: Successfully authenticated
+        "401":
+          description: Invalid email or password
+
+  /api/auth/refresh:
+    post:
+      tags: [Auth]
+      summary: Refresh JWT access token
+      description: Issues a new 1-hour access token using the valid httpOnly refresh token cookie.
+      responses:
+        "200":
+          description: Access token refreshed
+        "401":
+          description: Invalid or expired refresh token
+
+  /api/auth/logout:
+    post:
+      tags: [Auth]
+      summary: Terminate user session
+      description: Clears httpOnly refresh token cookie.
+      responses:
+        "200":
+          description: Successfully logged out
+
+  /api/auth/me:
+    get:
+      tags: [Auth]
+      summary: Get current authenticated user profile
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Authenticated user details
+        "401":
+          description: Unauthorized
+
+  /api/transactions:
+    get:
+      tags: [Transactions]
+      summary: List user transactions with filters & pagination
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: query
+          name: page
+          schema:
+            type: integer
+            default: 1
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            default: 20
+        - in: query
+          name: type
+          schema:
+            type: string
+            enum: [all, income, expense, debt]
+        - in: query
+          name: category
+          schema:
+            type: string
+        - in: query
+          name: startDate
+          schema:
+            type: string
+            format: date
+        - in: query
+          name: endDate
+          schema:
+            type: string
+            format: date
+        - in: query
+          name: search
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Paginated transaction roster
+    post:
+      tags: [Transactions]
+      summary: Create a new transaction
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title, amount, type, category, date]
+              properties:
+                title:
+                  type: string
+                  example: Supermarket Groceries
+                amount:
+                  type: number
+                  example: 3250
+                type:
+                  type: string
+                  enum: [income, expense, debt]
+                  example: expense
+                category:
+                  type: string
+                  example: Food
+                merchant:
+                  type: string
+                  example: BigBasket
+                date:
+                  type: string
+                  format: date
+                  example: "2026-10-15"
+      responses:
+        "201":
+          description: Transaction created
+        "400":
+          description: Invalid payload
+
+  /api/transactions/{id}:
+    get:
+      tags: [Transactions]
+      summary: Retrieve single transaction by ID
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Transaction details
+        "404":
+          description: Transaction not found or belongs to another user
+    put:
+      tags: [Transactions]
+      summary: Update existing transaction
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title:
+                  type: string
+                amount:
+                  type: number
+                category:
+                  type: string
+                merchant:
+                  type: string
+      responses:
+        "200":
+          description: Transaction updated
+        "404":
+          description: Transaction not found
+    delete:
+      tags: [Transactions]
+      summary: Delete transaction
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Transaction deleted
+
+  /api/transactions/{id}/anomaly-feedback:
+    patch:
+      tags: [Transactions]
+      summary: Provide user feedback on flagged anomaly
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                isNormal:
+                  type: boolean
+                  example: true
+      responses:
+        "200":
+          description: Feedback recorded and anomaly flag cleared
+
+  /api/upload/preview:
+    post:
+      tags: [Upload]
+      summary: Preview and validate bank statement CSV
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  format: binary
+      responses:
+        "200":
+          description: Validated preview metadata and staged rows
+
+  /api/upload/commit:
+    post:
+      tags: [Upload]
+      summary: Persist validated transactions to database
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [transactions]
+              properties:
+                transactions:
+                  type: array
+                  items:
+                    type: object
+      responses:
+        "200":
+          description: Transactions persisted successfully
+
+  /api/health-score:
+    get:
+      tags: [Health Score]
+      summary: Calculate user's weighted financial health score (0-100)
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Computed score, 5 weighted components, and improvement insights
+
+  /api/health-score/history:
+    get:
+      tags: [Health Score]
+      summary: Retrieve historical progression of financial health scores
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Chronological list of historical scores
+
+  /api/ml/risk:
+    post:
+      tags: [Machine Learning]
+      summary: Classify financial risk level (Low, Medium, High)
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Predicted risk class, probabilities, and top contributing risk factors
+
+  /api/ml/anomalies:
+    post:
+      tags: [Machine Learning]
+      summary: Run Isolation Forest transaction anomaly detection
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Flagged transactions with anomaly scores (0-100) and plain-English reasons
+
+  /api/ml/forecast:
+    get:
+      tags: [Machine Learning]
+      summary: 3-month spending forecast via lag autoregression or Holt-Winters
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: 3-month forecast values, intervals, model metadata, and confidence flags
+
+  /api/ml/clusters:
+    get:
+      tags: [Machine Learning]
+      summary: Retrieve KMeans spender segmentation and cluster persona
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Cluster index, persona title, and centroid characteristics
+
+  /api/copilot/chat:
+    post:
+      tags: [AI Copilot]
+      summary: Submit a query to the Grounded AI Financial Copilot
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [message]
+              properties:
+                message:
+                  type: string
+                  example: "What is my financial health score?"
+      responses:
+        "200":
+          description: Grounded response with intent, source badge, and disclaimer
+
+  /api/copilot/history:
+    get:
+      tags: [AI Copilot]
+      summary: Fetch conversation message history
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Ordered list of conversation messages
+    delete:
+      tags: [AI Copilot]
+      summary: Clear user's Copilot conversation history
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Conversation cleared
+
+  /api/simulate:
+    post:
+      tags: [Simulation]
+      summary: Run What-If financial simulation
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                incomeAdjustmentPct:
+                  type: number
+                  example: 10
+                categoryCuts:
+                  type: object
+                  example: { "Dining Out": 20 }
+                newEmiAmount:
+                  type: number
+                  example: 5000
+      responses:
+        "200":
+          description: Simulated cash flow, savings rate delta, and goal completion timeline
+
+  /api/scenarios:
+    get:
+      tags: [Simulation]
+      summary: List user's saved What-If scenarios
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: List of saved scenario documents
+    post:
+      tags: [Simulation]
+      summary: Save a What-If scenario
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, config]
+              properties:
+                name:
+                  type: string
+                  example: "Aggressive Savings Plan"
+                config:
+                  type: object
+      responses:
+        "201":
+          description: Scenario saved
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Standard JWT Bearer token obtained from /api/auth/login or /api/auth/register.

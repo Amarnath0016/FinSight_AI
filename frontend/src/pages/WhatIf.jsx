@@ -515,7 +515,9 @@ function WhatIf() {
             </div>
           )}
 
-          <ErrorBanner message={error} onDismiss={() => setError("")} style={{ marginBottom: "16px" }} />
+          {error && (
+            <ErrorBanner message={error} onDismiss={() => setError("")} style={{ marginBottom: "16px" }} />
+          )}
 
           {loading ? (
             <div style={{ padding: "64px 0", textAlign: "center", color: "#94a3b8" }}>

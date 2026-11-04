@@ -19,6 +19,10 @@ const budgetRoutes = require("./routes/budgetRoutes");
 const mlRoutes = require("./routes/mlRoutes");
 const notFound = require("./middleware/notFound.middleware");
 const errorHandler = require("./middleware/error.middleware");
+const fs = require("fs");
+const path = require("path");
+const swaggerUi = require("swagger-ui-express");
+const YAML = require("yaml");
 
 const app = express();
 
@@ -49,6 +53,18 @@ app.get("/", (req, res) => {
     version: "1.0.0",
   });
 });
+
+// Swagger UI OpenAPI Documentation
+try {
+  const openapiPath = path.join(__dirname, "../../docs/openapi.yaml");
+  if (fs.existsSync(openapiPath)) {
+    const openapiYaml = fs.readFileSync(openapiPath, "utf8");
+    const openapiDoc = YAML.parse(openapiYaml);
+    app.use("/api/docs", swaggerUi.serve, swaggerUi.setup(openapiDoc));
+  }
+} catch (err) {
+  console.warn("Swagger UI initialization notice:", err.message);
+}
 
 // Apply General Rate Limiter to all /api endpoints
 app.use("/api", generalLimiter);

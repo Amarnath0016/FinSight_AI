@@ -19,9 +19,10 @@ const protect = asyncHandler(async (req, res, next) => {
   try {
     const decoded = jwt.verify(token, env.JWT_SECRET);
 
-    // Attach authenticated user information to request (enforces req.user.id)
+    // Attach authenticated user information to request (supports both id and _id)
     req.user = {
       id: decoded.id,
+      _id: decoded.id,
       email: decoded.email,
       name: decoded.name,
       role: decoded.role || "user",

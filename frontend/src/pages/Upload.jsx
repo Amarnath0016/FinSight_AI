@@ -122,7 +122,9 @@ function Upload() {
             </Link>
           </div>
 
-          <ErrorBanner message={error} onDismiss={() => setError("")} style={{ marginTop: "1rem" }} />
+          {error && (
+            <ErrorBanner message={error} onDismiss={() => setError("")} style={{ marginTop: "1rem" }} />
+          )}
 
           {successMessage && (
             <div

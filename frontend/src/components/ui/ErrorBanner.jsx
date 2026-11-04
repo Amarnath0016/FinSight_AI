@@ -8,7 +8,17 @@ function ErrorBanner({
   className = "",
   style = {},
 }) {
-  const displayMsg = message || error?.message || (typeof error === "string" ? error : "An unexpected error occurred.");
+  const resolveMessage = () => {
+    if (typeof message === "string" && message.trim()) return message;
+    if (error) {
+      if (typeof error === "string" && error.trim()) return error;
+      if (typeof error.message === "string" && error.message.trim()) return error.message;
+      return "An unexpected error occurred.";
+    }
+    return null;
+  };
+
+  const displayMsg = resolveMessage();
 
   if (!displayMsg) return null;
 

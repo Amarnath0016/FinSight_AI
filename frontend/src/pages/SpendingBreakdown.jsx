@@ -191,7 +191,7 @@ function SpendingBreakdown() {
             </div>
           </div>
 
-          <ErrorBanner message={error} onRetry={() => fetchTransactions(true)} />
+          {error && <ErrorBanner message={error} onRetry={() => fetchTransactions(true)} />}
 
           {/* URL Synced KPI Cards */}
           <KpiFilterGrid
