@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import Navbar from "../components/layout/Navbar";
 import Sidebar from "../components/layout/Sidebar";
+import ErrorBanner from "../components/ui/ErrorBanner";
 import { previewCsvUpload, commitCsvUpload } from "../services/api";
 
 function Upload() {
@@ -121,11 +122,7 @@ function Upload() {
             </Link>
           </div>
 
-          {error && (
-            <div className="auth-error-banner" role="alert" style={{ marginTop: "1rem" }}>
-              <span>⚠</span> {error}
-            </div>
-          )}
+          <ErrorBanner message={error} onDismiss={() => setError("")} style={{ marginTop: "1rem" }} />
 
           {successMessage && (
             <div

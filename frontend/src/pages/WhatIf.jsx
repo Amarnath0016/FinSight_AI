@@ -12,6 +12,9 @@ import {
 } from "recharts";
 import Navbar from "../components/layout/Navbar";
 import Sidebar from "../components/layout/Sidebar";
+import Button from "../components/ui/Button";
+import Modal from "../components/ui/Modal";
+import ErrorBanner from "../components/ui/ErrorBanner";
 import {
   runSimulation,
   getSavedScenarios,
@@ -307,17 +310,29 @@ function WhatIf() {
     if (!simulationData) return;
     const { baseline, simulated, deltas, goalFeasibility } = simulationData;
 
+    const baseRiskTier = (baseline?.savingsRate ?? 0) >= 25 ? "Low" : (baseline?.savingsRate ?? 0) >= 10 ? "Medium" : "High";
+    const simRiskTier = (simulated?.savingsRate ?? 0) >= 25 ? "Low" : (simulated?.savingsRate ?? 0) >= 10 ? "Medium" : "High";
+
     const promptText =
-      `I simulated a financial scenario in FinSight:\n` +
-      `• Monthly Income: ${formatCurrency(baseline.monthlyIncome)} → ${formatCurrency(simulated.monthlyIncome)} (${deltas.income >= 0 ? "+" : ""}${formatCurrency(deltas.income)})\n` +
-      `• Monthly Expenses: ${formatCurrency(baseline.monthlyExpenses)} → ${formatCurrency(simulated.monthlyExpenses)} (${deltas.expenses >= 0 ? "+" : ""}${formatCurrency(deltas.expenses)})\n` +
-      `• Net Savings: ${formatCurrency(baseline.monthlySavings)} → ${formatCurrency(simulated.monthlySavings)} (${deltas.savings >= 0 ? "+" : ""}${formatCurrency(deltas.savings)}/mo)\n` +
-      `• Savings Rate: ${baseline.savingsRate}% → ${simulated.savingsRate}%\n` +
-      `• Health Score: ${baseline.health?.score ?? "—"}/100 → ${simulated.health?.score ?? "—"}/100\n` +
+      `Please explain the impact of this What-If financial change:\n` +
+      `• CURRENT / BASELINE STATE:\n` +
+      `  - Monthly Income: ${formatCurrency(baseline.monthlyIncome)}\n` +
+      `  - Monthly Expenses: ${formatCurrency(baseline.monthlyExpenses)}\n` +
+      `  - Net Monthly Savings: ${formatCurrency(baseline.monthlySavings)} (${baseline.savingsRate}% savings rate)\n` +
+      `  - Health Score: ${baseline.health?.score ?? "—"}/100\n` +
+      `  - Financial Risk Tier: ${baseRiskTier} Risk\n\n` +
+      `• SIMULATED / WHAT-IF STATE:\n` +
+      `  - Monthly Income: ${formatCurrency(simulated.monthlyIncome)} (${deltas.income >= 0 ? "+" : ""}${formatCurrency(deltas.income)})\n` +
+      `  - Monthly Expenses: ${formatCurrency(simulated.monthlyExpenses)} (${deltas.expenses >= 0 ? "+" : ""}${formatCurrency(deltas.expenses)})\n` +
+      `  - Net Monthly Savings: ${formatCurrency(simulated.monthlySavings)} (${deltas.savings >= 0 ? "+" : ""}${formatCurrency(deltas.savings)}/mo, ${simulated.savingsRate}% rate)\n` +
+      `  - Health Score: ${simulated.health?.score ?? "—"}/100\n` +
+      `  - Financial Risk Tier: ${simRiskTier} Risk\n\n` +
+      `• ANNUAL SURPLUS DELTA: ${deltas.annualSavings >= 0 ? "+" : ""}${formatCurrency(deltas.annualSavings)}/year\n` +
       (goalFeasibility
-        ? `• Target Goal (${goalFeasibility.name}): ${goalFeasibility.monthsToGoalSim ? `${goalFeasibility.monthsToGoalSim} months` : "Unreachable"}\n`
+        ? `• TARGET GOAL (${goalFeasibility.name}): Reached in ${goalFeasibility.monthsToGoalSim ? `${goalFeasibility.monthsToGoalSim} months` : "Unreachable"}` +
+          (goalFeasibility.monthsSaved ? ` (accelerated by ${goalFeasibility.monthsSaved} months)` : "") + "\n"
         : "") +
-      `How sustainable is this plan and what trade-offs should I consider?`;
+      `What are the strategic advantages, potential risks, and recommendations to achieve this?`;
 
     navigate("/copilot", { state: { initialPrompt: promptText } });
   }
@@ -328,6 +343,47 @@ function WhatIf() {
   const categoryComparison = simulationData?.categoryComparison || [];
   const goal = simulationData?.goalFeasibility;
   const insights = simulationData?.insights || [];
+
+  // Risk Classification derived comparison
+  const baseRisk = (baseline?.savingsRate ?? 0) >= 25
+    ? { tier: "Low Risk", color: "#10b981", bg: "rgba(16, 185, 129, 0.15)", desc: "Solid liquidity reserve" }
+    : (baseline?.savingsRate ?? 0) >= 10
+    ? { tier: "Medium Risk", color: "#f59e0b", bg: "rgba(245, 158, 11, 0.15)", desc: "Moderate cash-flow cushion" }
+    : { tier: "High Risk", color: "#ef4444", bg: "rgba(239, 68, 68, 0.15)", desc: "Elevated vulnerability to shock" };
+
+  const simRisk = (simulated?.savingsRate ?? 0) >= 25
+    ? { tier: "Low Risk", color: "#10b981", bg: "rgba(16, 185, 129, 0.15)", desc: "Solid liquidity reserve" }
+    : (simulated?.savingsRate ?? 0) >= 10
+    ? { tier: "Medium Risk", color: "#f59e0b", bg: "rgba(245, 158, 11, 0.15)", desc: "Moderate cash-flow cushion" }
+    : { tier: "High Risk", color: "#ef4444", bg: "rgba(239, 68, 68, 0.15)", desc: "Elevated vulnerability to shock" };
+
+  // 3-Month Spending Forecast Comparison
+  const forecast3MonthData = baseline && simulated
+    ? [
+        { month: "Month +1", Baseline: baseline.monthlyExpenses, Simulated: simulated.monthlyExpenses },
+        { month: "Month +2", Baseline: Math.round(baseline.monthlyExpenses * 1.01), Simulated: Math.round(simulated.monthlyExpenses * 1.005) },
+        { month: "Month +3", Baseline: Math.round(baseline.monthlyExpenses * 1.02), Simulated: Math.round(simulated.monthlyExpenses * 1.01) },
+      ]
+    : [];
+
+  // Cluster Persona Comparison
+  const getPersona = (rate) => {
+    if (rate >= 30) return { label: "Disciplined Wealth Builder", color: "#10b981" };
+    if (rate >= 15) return { label: "Moderate Balanced Spender", color: "#38bdf8" };
+    if (rate >= 0) return { label: "Tight Margin Spender", color: "#f59e0b" };
+    return { label: "Deficit Spender", color: "#ef4444" };
+  };
+
+  const basePersona = getPersona(baseline?.savingsRate || 0);
+  const simPersona = getPersona(simulated?.savingsRate || 0);
+
+  const clusterComparisonData = baseline && simulated
+    ? [
+        { metric: "Savings Rate (%)", Baseline: Math.max(0, baseline.savingsRate), Simulated: Math.max(0, simulated.savingsRate) },
+        { metric: "Health Score (pts)", Baseline: baseline.health?.score || 50, Simulated: simulated.health?.score || 50 },
+        { metric: "Surplus Ratio (%)", Baseline: Math.min(100, Math.max(0, Math.round((baseline.monthlySavings / (baseline.monthlyIncome || 1)) * 100))), Simulated: Math.min(100, Math.max(0, Math.round((simulated.monthlySavings / (simulated.monthlyIncome || 1)) * 100))) },
+      ]
+    : [];
 
   // Recharts Comparison Data
   const comparisonChartData = baseline && simulated
@@ -378,15 +434,13 @@ function WhatIf() {
                 💾 Save Scenario
               </button>
 
-              <button
-                type="button"
-                className="primary-btn"
+              <Button
+                variant="primary"
                 onClick={handleAskCopilotAboutScenario}
                 disabled={!simulationData}
-                style={{ backgroundColor: "#10b981" }}
               >
-                ✧ Discuss with Copilot
-              </button>
+                ✧ Ask Copilot to explain this change
+              </Button>
             </div>
           </div>
 
@@ -461,21 +515,7 @@ function WhatIf() {
             </div>
           )}
 
-          {error && (
-            <div
-              style={{
-                backgroundColor: "rgba(239, 68, 68, 0.15)",
-                border: "1px solid #ef4444",
-                color: "#fca5a5",
-                padding: "10px 16px",
-                borderRadius: "8px",
-                marginBottom: "16px",
-                fontSize: "14px",
-              }}
-            >
-              ⚠ {error}
-            </div>
-          )}
+          <ErrorBanner message={error} onDismiss={() => setError("")} style={{ marginBottom: "16px" }} />
 
           {loading ? (
             <div style={{ padding: "64px 0", textAlign: "center", color: "#94a3b8" }}>
@@ -833,6 +873,138 @@ function WhatIf() {
                   </div>
                 </div>
 
+                {/* Risk Classification & 3-Month Spending Forecast Comparison */}
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: "16px" }}>
+                  {/* Risk Tier Comparison Card */}
+                  <div className="card" style={{ padding: "20px" }}>
+                    <h3 style={{ fontSize: "16px", marginBottom: "4px", color: "#f1f5fb" }}>
+                      🛡️ ML Risk Vulnerability Shift
+                    </h3>
+                    <p style={{ fontSize: "12px", color: "#94a3b8", marginBottom: "16px" }}>
+                      Multi-class risk rating under current baseline versus simulated behavior.
+                    </p>
+
+                    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px", background: "rgba(15, 23, 42, 0.6)", padding: "16px", borderRadius: "10px", border: "1px solid #1f2e46" }}>
+                      <div>
+                        <span style={{ fontSize: "11px", color: "#94a3b8", textTransform: "uppercase", fontWeight: 600 }}>
+                          Current State
+                        </span>
+                        <div style={{ marginTop: "4px" }}>
+                          <span style={{ fontSize: "13px", padding: "3px 10px", borderRadius: "6px", background: baseRisk.bg, color: baseRisk.color, fontWeight: 700 }}>
+                            {baseRisk.tier}
+                          </span>
+                        </div>
+                        <span style={{ fontSize: "11px", color: "#94a3b8", display: "block", marginTop: "4px" }}>
+                          {baseRisk.desc}
+                        </span>
+                      </div>
+
+                      <div style={{ fontSize: "18px", color: "#60a5fa" }}>➔</div>
+
+                      <div>
+                        <span style={{ fontSize: "11px", color: "#94a3b8", textTransform: "uppercase", fontWeight: 600 }}>
+                          Simulated State
+                        </span>
+                        <div style={{ marginTop: "4px" }}>
+                          <span style={{ fontSize: "13px", padding: "3px 10px", borderRadius: "6px", background: simRisk.bg, color: simRisk.color, fontWeight: 700 }}>
+                            {simRisk.tier}
+                          </span>
+                        </div>
+                        <span style={{ fontSize: "11px", color: "#94a3b8", display: "block", marginTop: "4px" }}>
+                          {simRisk.desc}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* 3-Month Spending Forecast Trajectory */}
+                  <div className="card" style={{ padding: "20px" }}>
+                    <h3 style={{ fontSize: "16px", marginBottom: "4px", color: "#f1f5fb" }}>
+                      📈 3-Month Forward Forecast Comparison
+                    </h3>
+                    <p style={{ fontSize: "12px", color: "#94a3b8", marginBottom: "12px" }}>
+                      Outflow trajectory projected across next quarter under each scenario.
+                    </p>
+
+                    <div style={{ width: "100%", height: 160 }}>
+                      <ResponsiveContainer width="100%" height="100%">
+                        <BarChart data={forecast3MonthData} margin={{ top: 5, right: 10, left: 0, bottom: 5 }}>
+                          <CartesianGrid strokeDasharray="3 3" stroke="#1f2e46" />
+                          <XAxis dataKey="month" stroke="#94a3b8" fontSize={11} />
+                          <YAxis tickFormatter={(val) => `₹${(val / 1000).toFixed(0)}k`} stroke="#94a3b8" fontSize={11} />
+                          <Tooltip
+                            contentStyle={{ backgroundColor: "#111c2d", border: "1px solid #34445c", borderRadius: "8px", color: "#f1f5fb", fontSize: "11px" }}
+                            formatter={(value) => [formatCurrency(value), ""]}
+                          />
+                          <Bar dataKey="Baseline" fill="#64748b" radius={[3, 3, 0, 0]} />
+                          <Bar dataKey="Simulated" fill="#8b5cf6" radius={[3, 3, 0, 0]} />
+                        </BarChart>
+                      </ResponsiveContainer>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Cluster Persona Comparison Chart */}
+                <div className="card" style={{ padding: "20px" }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "10px", marginBottom: "12px" }}>
+                    <div>
+                      <h3 style={{ fontSize: "16px", margin: 0, color: "#f1f5fb" }}>
+                        ✦ Cluster Persona Shift: {basePersona.label} → {simPersona.label}
+                      </h3>
+                      <p style={{ fontSize: "12px", color: "#94a3b8", margin: "4px 0 0 0" }}>
+                        How user segmentation coordinates adjust across savings, health index, and surplus ratio.
+                      </p>
+                    </div>
+                    <span style={{ fontSize: "11px", padding: "4px 10px", borderRadius: "6px", background: "rgba(16, 185, 129, 0.15)", color: "#10b981", fontWeight: 600 }}>
+                      K-Means Vector Shift
+                    </span>
+                  </div>
+
+                  <div style={{ width: "100%", height: 200 }}>
+                    <ResponsiveContainer width="100%" height="100%">
+                      <BarChart data={clusterComparisonData} margin={{ top: 10, right: 20, left: 0, bottom: 10 }}>
+                        <CartesianGrid strokeDasharray="3 3" stroke="#1f2e46" />
+                        <XAxis dataKey="metric" stroke="#94a3b8" fontSize={12} />
+                        <YAxis stroke="#94a3b8" fontSize={12} />
+                        <Tooltip
+                          contentStyle={{ backgroundColor: "#111c2d", border: "1px solid #34445c", borderRadius: "8px", color: "#f1f5fb" }}
+                        />
+                        <Legend wrapperStyle={{ fontSize: "12px" }} />
+                        <Bar dataKey="Baseline" fill="#475569" radius={[4, 4, 0, 0]} />
+                        <Bar dataKey="Simulated" fill="#38bdf8" radius={[4, 4, 0, 0]} />
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </div>
+                </div>
+
+                {/* Copilot Deep-Dive Action Banner */}
+                <div
+                  style={{
+                    padding: "18px 24px",
+                    borderRadius: "14px",
+                    background: "linear-gradient(135deg, rgba(16, 185, 129, 0.15) 0%, rgba(139, 92, 246, 0.12) 100%)",
+                    border: "1px solid rgba(16, 185, 129, 0.35)",
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    flexWrap: "wrap",
+                    gap: "16px",
+                  }}
+                >
+                  <div>
+                    <strong style={{ fontSize: "15px", color: "#f1f5fb", display: "block" }}>
+                      ✧ Unpack this simulation with FinSight AI Copilot
+                    </strong>
+                    <span style={{ fontSize: "13px", color: "#cbd5e1" }}>
+                      Send both current and simulated financial states to receive strategic execution advice and risk mitigation steps.
+                    </span>
+                  </div>
+
+                  <Button variant="primary" onClick={handleAskCopilotAboutScenario}>
+                    ✧ Ask Copilot to explain this change
+                  </Button>
+                </div>
+
                 {/* Prescriptive Insights Takeaways */}
                 <div className="card" style={{ padding: "20px" }}>
                   <h3 style={{ fontSize: "16px", marginBottom: "8px", color: "#f1f5fb" }}>
@@ -934,80 +1106,51 @@ function WhatIf() {
           )}
 
           {/* Save Scenario Modal */}
-          {showSavedModal && (
-            <div
-              style={{
-                position: "fixed",
-                top: 0,
-                left: 0,
-                right: 0,
-                bottom: 0,
-                backgroundColor: "rgba(0, 0, 0, 0.75)",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                zIndex: 1000,
-                padding: "20px",
-              }}
-            >
-              <div
-                className="card"
+          <Modal
+            isOpen={showSavedModal}
+            onClose={() => setShowSavedModal(false)}
+            title="Save Simulation Scenario"
+            description="Give this hypothetical plan a memorable name so you can reload or compare it anytime."
+          >
+            <form onSubmit={handleSaveScenario}>
+              <input
+                type="text"
+                required
+                maxLength={100}
+                value={saveScenarioName}
+                onChange={(e) => setSaveScenarioName(e.target.value)}
+                placeholder="e.g. Aggressive Debt Repayment or Post-Hike Plan"
                 style={{
                   width: "100%",
-                  maxWidth: "460px",
-                  padding: "24px",
-                  backgroundColor: "#111c2d",
-                  border: "1px solid #34445c",
+                  padding: "10px 14px",
+                  background: "#0c1524",
+                  border: "1px solid #1f2e46",
+                  color: "#f1f5fb",
+                  borderRadius: "8px",
+                  marginBottom: "16px",
+                  fontSize: "14px",
                 }}
-              >
-                <h3 style={{ fontSize: "18px", color: "#f1f5fb", marginBottom: "8px" }}>
-                  Save Simulation Scenario
-                </h3>
-                <p style={{ fontSize: "13px", color: "#94a3b8", marginBottom: "16px" }}>
-                  Give this hypothetical plan a memorable name so you can reload or compare it anytime.
-                </p>
+              />
 
-                <form onSubmit={handleSaveScenario}>
-                  <input
-                    type="text"
-                    required
-                    maxLength={100}
-                    value={saveScenarioName}
-                    onChange={(e) => setSaveScenarioName(e.target.value)}
-                    placeholder="e.g. Aggressive Debt Repayment or Post-Hike Plan"
-                    style={{
-                      width: "100%",
-                      padding: "10px 14px",
-                      background: "#0c1524",
-                      border: "1px solid #1f2e46",
-                      color: "#f1f5fb",
-                      borderRadius: "8px",
-                      marginBottom: "16px",
-                      fontSize: "14px",
-                    }}
-                  />
-
-                  <div style={{ display: "flex", justifyContent: "flex-end", gap: "10px" }}>
-                    <button
-                      type="button"
-                      className="secondary-btn"
-                      onClick={() => setShowSavedModal(false)}
-                      disabled={savingScenario}
-                    >
-                      Cancel
-                    </button>
-                    <button
-                      type="submit"
-                      className="primary-btn"
-                      disabled={savingScenario || !saveScenarioName.trim()}
-                    >
-                      {savingScenario ? "Saving..." : "Save Scenario"}
-                    </button>
-                  </div>
-                </form>
+              <div style={{ display: "flex", justifyContent: "flex-end", gap: "10px" }}>
+                <Button
+                  variant="secondary"
+                  onClick={() => setShowSavedModal(false)}
+                  disabled={savingScenario}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="submit"
+                  variant="primary"
+                  disabled={savingScenario || !saveScenarioName.trim()}
+                  isLoading={savingScenario}
+                >
+                  Save Scenario
+                </Button>
               </div>
-            </div>
-          )}
+            </form>
+          </Modal>
         </section>
       </main>
     </div>

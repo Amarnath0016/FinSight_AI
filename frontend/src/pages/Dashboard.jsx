@@ -34,6 +34,8 @@ import AddTransactionForm from "../components/dashboard/AddTransactionForm";
 import SubscriptionsCard from "../components/dashboard/SubscriptionsCard";
 import BudgetPacingCard from "../components/dashboard/BudgetPacingCard";
 import BudgetModal from "../components/dashboard/BudgetModal";
+import EmptyState from "../components/ui/EmptyState";
+import ErrorBanner from "../components/ui/ErrorBanner";
 
 const emptyForm = {
   title: "",
@@ -397,19 +399,26 @@ function Dashboard() {
             {transactionsLoading && <p>Loading transactions...</p>}
 
             {!transactionsLoading && transactionsError && (
-              <p role="alert">{transactionsError}</p>
+              <ErrorBanner message={transactionsError} />
             )}
 
-            {actionError && <p role="alert">{actionError}</p>}
+            {actionError && <ErrorBanner message={actionError} />}
 
             {!transactionsLoading &&
               !transactionsError &&
               filteredTransactions.length === 0 && (
-                <p>
-                  {transactions.length === 0
-                    ? "No transactions yet. Add your first transaction above."
-                    : "No transactions match your current filters. Try changing or clearing them."}
-                </p>
+                <EmptyState
+                  icon={transactions.length === 0 ? "📭" : "🔍"}
+                  title={transactions.length === 0 ? "No transactions yet" : "No matching transactions"}
+                  description={
+                    transactions.length === 0
+                      ? "Start managing your finances by uploading a bank statement CSV or manually recording your expenses above."
+                      : "No transactions match your current search and filter criteria. Try resetting or adjusting your filters."
+                  }
+                  actionLabel={transactions.length === 0 ? "Upload Bank CSV" : "Clear Filters"}
+                  actionHref={transactions.length === 0 ? "/upload" : null}
+                  onAction={transactions.length === 0 ? null : clearFilters}
+                />
               )}
 
             {!transactionsLoading &&
