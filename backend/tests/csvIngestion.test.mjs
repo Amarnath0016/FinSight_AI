@@ -10,8 +10,10 @@ test("normalizeHeader maps various synonyms to standard keys", () => {
   assert.equal(normalizeHeader("Transaction Date"), "date");
   assert.equal(normalizeHeader("Date"), "date");
   assert.equal(normalizeHeader("Description"), "title");
-  assert.equal(normalizeHeader("Merchant"), "title");
-  assert.equal(normalizeHeader("Payee"), "title");
+  assert.equal(normalizeHeader("Title"), "title");
+  assert.equal(normalizeHeader("Merchant"), "merchant");
+  assert.equal(normalizeHeader("Vendor"), "merchant");
+  assert.equal(normalizeHeader("Payee"), "merchant");
   assert.equal(normalizeHeader("Amount"), "amount");
   assert.equal(normalizeHeader("Cost"), "amount");
   assert.equal(normalizeHeader("Transaction Type"), "type");
@@ -42,11 +44,26 @@ test("parseAndValidateCsv parses a valid CSV correctly", () => {
 
   assert.deepEqual(result.validTransactions[0], {
     title: "Monthly Salary",
+    merchant: "",
     amount: 60000,
     type: "income",
     category: "Salary",
     date: "2026-10-01",
   });
+});
+
+test("parseAndValidateCsv handles debt type and optional merchant column", () => {
+  const csv = `Date,Title,Merchant,Amount,Type,Category
+2026-10-10,Car Loan EMI,HDFC Bank,12500,debt,Loans
+2026-10-12,Personal Loan EMI,SBI,7500,emi,Finance`;
+
+  const result = parseAndValidateCsv(csv);
+  assert.equal(result.totalRows, 2);
+  assert.equal(result.validTransactions.length, 2);
+  assert.equal(result.validTransactions[0].type, "debt");
+  assert.equal(result.validTransactions[0].merchant, "HDFC Bank");
+  assert.equal(result.validTransactions[1].type, "debt");
+  assert.equal(result.validTransactions[1].merchant, "SBI");
 });
 
 test("parseAndValidateCsv detects invalid rows, missing fields, and duplicates", () => {

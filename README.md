@@ -9,12 +9,12 @@ A production-grade, distributed personal finance platform built with the MERN st
 ## Current Architecture & Milestones (Full Production Suite)
 
 - **Frontend:** React (v19) + Vite + Recharts + React Router + Context API Authentication + Dark/Light Mode Theme Engine + Print Report Stylesheet
-- **Backend:** Node.js + Express + Mongoose + JWT Authentication + bcryptjs + Centralized Error Handling
+- **Backend:** Node.js + Express + Mongoose + JWT Authentication + bcryptjs + Centralized Error Handling + Helmet + Morgan + Express-Rate-Limit + Zod Validation Middleware + httpOnly Cookie Refresh Tokens
 - **Database:** MongoDB Atlas with compound indexes on `{ userId: 1, date: -1, createdAt: -1 }` and `{ userId: 1, category: 1 }`
 - **Machine Learning & AI:** Python (FastAPI + scikit-learn + KMeans) + Grounded AI Copilot (Context Builder + RAG Financial Knowledge Base)
 - **What-If Simulation:** Pure in-memory simulation engine modeling income, category reductions, loan EMIs, and goal feasibility with zero database mutation
 - **Fintech Intelligence:** Algorithmic recurring subscription/bill detection with price-creep tracking, and velocity-based category budget pacing
-- **Automated Testing:** 79 automated tests across Node.js (`node --test`), React, and Python (`pytest`), with 100% pass rate.
+- **Automated Testing:** 92 automated tests across Node.js (`node --test`), React, and Python (`pytest`), with 100% pass rate.
 
 ---
 
@@ -148,12 +148,12 @@ npm test
 ```
 Tests authentication, authorization, CSV parsing, feature engineering, offline ML fallbacks, prompt sanitization, context building, and grounded Copilot responses.
 
-### Run All Backend Tests (55 tests)
+### Run All Backend Tests (68 tests)
 ```bash
 cd backend
 npm test
 ```
-Runs comprehensive test suites covering API health, error handling, transaction schema validation, JWT auth, CSV parsing, ML fallback, What-If simulation immutability, subscription detection, and budget pacing.
+Runs comprehensive test suites covering API health, error handling, transaction schema validation, JWT auth & refresh token flow, rate limiting, startup secret validation, Zod request validation, CORS origins, CSV parsing, ML fallback, What-If simulation immutability, subscription detection, and budget pacing.
 
 ### Run All Frontend Tests (19 tests)
 ```bash
@@ -181,6 +181,11 @@ npm run build
 
 ## Verified Features (Comprehensive Platform Suite)
 
+- [x] **Backend Security Hardening:** Helmet HTTP security headers, Morgan request logging, and Express-Rate-Limit (general API limiter + strict 10-per-15min auth limiter).
+- [x] **Fail-Fast Environment Validation (`config/env.js`):** Throws immediately on startup if critical secrets like `JWT_SECRET` are missing or shorter than 32 characters.
+- [x] **Dedicated CORS Allow-List (`config/cors.js`):** Restricts API access strictly to origins specified in `CLIENT_URL`.
+- [x] **Zod Request Validation Middleware (`middleware/validate.middleware.js`):** Type-safe schema validation for authentication and transaction inputs with min 8-character password constraint (requiring both letters and numbers).
+- [x] **1h Access Tokens & httpOnly Refresh Token Flow (`/api/auth/refresh`):** 1-hour short-lived JWT access tokens with 7-day rolling refresh tokens securely stored in `httpOnly`, `SameSite=lax` cookies.
 - [x] **Dark / Light Mode Adaptive Theme Engine:** Seamless navbar toggle with persistent `localStorage` memory and high-contrast, accessibility-tested palette.
 - [x] **One-Click Financial Statement Export:** Printable financial intelligence report formatted with clean `@media print` layout.
 - [x] **Algorithmic Subscription Detection & Price-Creep Alerts:** Automatically groups recurring monthly bills (e.g. Netflix, Spotify), calculates annual commitments, and flags price increases.

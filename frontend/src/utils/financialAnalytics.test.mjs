@@ -58,6 +58,20 @@ test("searches transaction titles without case sensitivity", () => {
   assert.equal(result[0].title, "Groceries");
 });
 
+test("searches transactions by merchant", () => {
+  const txsWithMerchant = [
+    ...transactions,
+    { title: "Coffee", merchant: "Starbucks", amount: 250, type: "expense", category: "Food", date: "2026-10-12" },
+  ];
+  const result = filterTransactions(txsWithMerchant, {
+    search: "STARBUCKS",
+  });
+
+  assert.equal(result.length, 1);
+  assert.equal(result[0].title, "Coffee");
+  assert.equal(result[0].merchant, "Starbucks");
+});
+
 test("filters by transaction type and category", () => {
   const result = filterTransactions(transactions, {
     type: "expense",

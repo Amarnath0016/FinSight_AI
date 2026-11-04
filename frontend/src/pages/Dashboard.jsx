@@ -16,6 +16,7 @@ import { useEffect, useState } from "react";
 import {
   checkBackendHealth,
   getTransactions,
+  getHealthScore,
   updateTransaction,
   deleteTransaction,
   getUserSubscriptions,
@@ -68,6 +69,7 @@ function Dashboard() {
   const [budgetPacingLoading, setBudgetPacingLoading] = useState(true);
   const [budgetsList, setBudgetsList] = useState([]);
   const [isBudgetModalOpen, setIsBudgetModalOpen] = useState(false);
+  const [apiHealthScore, setApiHealthScore] = useState(null);
 
   const dateError =
     filters.startDate &&
@@ -99,12 +101,22 @@ function Dashboard() {
       setTransactions(Array.isArray(data) ? data : []);
       loadSubscriptions();
       loadBudgetPacing();
+      loadHealthScore();
     } catch (error) {
       setTransactionsError(
         error.message || "Could not load transactions."
       );
     } finally {
       setTransactionsLoading(false);
+    }
+  }
+
+  async function loadHealthScore() {
+    try {
+      const score = await getHealthScore();
+      setApiHealthScore(score);
+    } catch {
+      // Fallback to local calculation if backend is unavailable
     }
   }
 
@@ -173,7 +185,8 @@ function Dashboard() {
 
   const categories = getUniqueCategories(transactions);
 
-  const financialHealth = calculateFinancialHealth(filteredTransactions);
+  const financialHealth =
+    apiHealthScore || calculateFinancialHealth(filteredTransactions);
 
   useEffect(() => {
     Promise.resolve().then(() => {

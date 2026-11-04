@@ -1,0 +1,269 @@
+{
+  "model_version": "risk-v1.0",
+  "best_model_architecture": "Logistic Regression",
+  "feature_names": [
+    "savings_rate",
+    "debt_ratio",
+    "emergency_fund_ratio",
+    "expense_volatility",
+    "discretionary_ratio"
+  ],
+  "class_names": [
+    "Low",
+    "Medium",
+    "High"
+  ],
+  "class_distribution": {
+    "Low": 1043,
+    "Medium": 429,
+    "High": 1028
+  },
+  "evaluation_metrics": {
+    "accuracy": 0.892,
+    "precision_macro": 0.8642,
+    "precision_weighted": 0.9221,
+    "recall_macro": 0.8993,
+    "recall_weighted": 0.892,
+    "f1_macro": 0.87,
+    "f1_weighted": 0.8997,
+    "roc_auc_ovr": 0.9777,
+    "confusion_matrix": [
+      [
+        188,
+        21,
+        0
+      ],
+      [
+        3,
+        80,
+        3
+      ],
+      [
+        0,
+        27,
+        178
+      ]
+    ],
+    "classification_report": {
+      "Low": {
+        "precision": 0.9842931937172775,
+        "recall": 0.8995215311004785,
+        "f1-score": 0.94,
+        "support": 209.0
+      },
+      "Medium": {
+        "precision": 0.625,
+        "recall": 0.9302325581395349,
+        "f1-score": 0.7476635514018691,
+        "support": 86.0
+      },
+      "High": {
+        "precision": 0.9834254143646409,
+        "recall": 0.8682926829268293,
+        "f1-score": 0.9222797927461139,
+        "support": 205.0
+      },
+      "accuracy": 0.892,
+      "macro avg": {
+        "precision": 0.8642395360273061,
+        "recall": 0.8993489240556142,
+        "f1-score": 0.8699811147159945,
+        "support": 500.0
+      },
+      "weighted avg": {
+        "precision": 0.9221389748633249,
+        "recall": 0.892,
+        "f1-score": 0.8996528458670282,
+        "support": 500.0
+      }
+    }
+  },
+  "logistic_regression": {
+    "cv_metrics": {
+      "accuracy_mean": 0.8845,
+      "accuracy_std": 0.0133,
+      "f1_macro_mean": 0.8617,
+      "f1_macro_std": 0.014
+    },
+    "test_metrics": {
+      "accuracy": 0.892,
+      "precision_macro": 0.8642,
+      "precision_weighted": 0.9221,
+      "recall_macro": 0.8993,
+      "recall_weighted": 0.892,
+      "f1_macro": 0.87,
+      "f1_weighted": 0.8997,
+      "roc_auc_ovr": 0.9777,
+      "confusion_matrix": [
+        [
+          188,
+          21,
+          0
+        ],
+        [
+          3,
+          80,
+          3
+        ],
+        [
+          0,
+          27,
+          178
+        ]
+      ],
+      "classification_report": {
+        "Low": {
+          "precision": 0.9842931937172775,
+          "recall": 0.8995215311004785,
+          "f1-score": 0.94,
+          "support": 209.0
+        },
+        "Medium": {
+          "precision": 0.625,
+          "recall": 0.9302325581395349,
+          "f1-score": 0.7476635514018691,
+          "support": 86.0
+        },
+        "High": {
+          "precision": 0.9834254143646409,
+          "recall": 0.8682926829268293,
+          "f1-score": 0.9222797927461139,
+          "support": 205.0
+        },
+        "accuracy": 0.892,
+        "macro avg": {
+          "precision": 0.8642395360273061,
+          "recall": 0.8993489240556142,
+          "f1-score": 0.8699811147159945,
+          "support": 500.0
+        },
+        "weighted avg": {
+          "precision": 0.9221389748633249,
+          "recall": 0.892,
+          "f1-score": 0.8996528458670282,
+          "support": 500.0
+        }
+      }
+    },
+    "coefficients": {
+      "Low": [
+        2.0267,
+        -2.3089,
+        4.1369,
+        -1.3428,
+        -1.2181
+      ],
+      "Medium": [
+        0.1223,
+        0.1922,
+        -0.2047,
+        -0.0338,
+        -0.0821
+      ],
+      "High": [
+        -2.149,
+        2.1167,
+        -3.9323,
+        1.3766,
+        1.3001
+      ]
+    }
+  },
+  "decision_tree": {
+    "cv_metrics": {
+      "accuracy_mean": 0.8175,
+      "accuracy_std": 0.0108,
+      "f1_macro_mean": 0.7906,
+      "f1_macro_std": 0.0113
+    },
+    "test_metrics": {
+      "accuracy": 0.822,
+      "precision_macro": 0.8144,
+      "precision_weighted": 0.8914,
+      "recall_macro": 0.8407,
+      "recall_weighted": 0.822,
+      "f1_macro": 0.801,
+      "f1_weighted": 0.839,
+      "roc_auc_ovr": 0.9508,
+      "confusion_matrix": [
+        [
+          173,
+          34,
+          2
+        ],
+        [
+          2,
+          79,
+          5
+        ],
+        [
+          0,
+          46,
+          159
+        ]
+      ],
+      "classification_report": {
+        "Low": {
+          "precision": 0.9885714285714285,
+          "recall": 0.8277511961722488,
+          "f1-score": 0.9010416666666666,
+          "support": 209.0
+        },
+        "Medium": {
+          "precision": 0.4968553459119497,
+          "recall": 0.9186046511627907,
+          "f1-score": 0.6448979591836734,
+          "support": 86.0
+        },
+        "High": {
+          "precision": 0.9578313253012049,
+          "recall": 0.775609756097561,
+          "f1-score": 0.8571428571428571,
+          "support": 205.0
+        },
+        "accuracy": 0.822,
+        "macro avg": {
+          "precision": 0.814419366594861,
+          "recall": 0.8406552011442002,
+          "f1-score": 0.8010274943310658,
+          "support": 500.0
+        },
+        "weighted avg": {
+          "precision": 0.8913928200132065,
+          "recall": 0.822,
+          "f1-score": 0.8389864370748298,
+          "support": 500.0
+        }
+      }
+    },
+    "feature_importances": [
+      0.1536,
+      0.0123,
+      0.6806,
+      0.1445,
+      0.0089
+    ]
+  },
+  "feature_importance_ranking": [
+    {
+      "feature": "emergency_fund_ratio",
+      "importance": 2.758
+    },
+    {
+      "feature": "debt_ratio",
+      "importance": 1.5393
+    },
+    {
+      "feature": "savings_rate",
+      "importance": 1.4327
+    },
+    {
+      "feature": "expense_volatility",
+      "importance": 0.9178
+    },
+    {
+      "feature": "discretionary_ratio",
+      "importance": 0.8668
+    }
+  ]
+}

@@ -104,8 +104,20 @@ export async function checkBackendHealth() {
   return response.json();
 }
 
-export async function getTransactions() {
-  const response = await fetch(`${API_BASE_URL}/api/transactions`, {
+function buildQueryString(params = {}) {
+  const query = new URLSearchParams();
+  Object.entries(params).forEach(([key, val]) => {
+    if (val !== undefined && val !== null && val !== "") {
+      query.append(key, val);
+    }
+  });
+  const qs = query.toString();
+  return qs ? `?${qs}` : "";
+}
+
+export async function getTransactions(params = {}) {
+  const qs = buildQueryString(params);
+  const response = await fetch(`${API_BASE_URL}/api/transactions${qs}`, {
     headers: getAuthHeaders(),
   });
 
@@ -123,6 +135,29 @@ export async function getTransactions() {
   return result.data;
 }
 
+export async function getTransactionsPaged(params = {}) {
+  const qs = buildQueryString(params);
+  const response = await fetch(`${API_BASE_URL}/api/transactions${qs}`, {
+    headers: getAuthHeaders(),
+  });
+
+  if (response.status === 401) {
+    clearStoredToken();
+    window.location.href = "/login";
+    throw new Error("Session expired. Please log in again.");
+  }
+
+  if (!response.ok) {
+    throw new Error(`Failed to fetch transactions: ${response.status}`);
+  }
+
+  const result = await response.json();
+  return {
+    data: result.data || [],
+    meta: result.meta || { total: 0, page: 1, pages: 1, limit: 20 },
+  };
+}
+
 export async function createTransaction(transaction) {
   const response = await fetch(`${API_BASE_URL}/api/transactions`, {
     method: "POST",
@@ -130,6 +165,7 @@ export async function createTransaction(transaction) {
     body: JSON.stringify({
       ...transaction,
       amount: Number(transaction.amount),
+      merchant: transaction.merchant ? String(transaction.merchant).trim() : "",
     }),
   });
 
@@ -151,6 +187,7 @@ export async function updateTransaction(id, transaction) {
     body: JSON.stringify({
       ...transaction,
       amount: Number(transaction.amount),
+      merchant: transaction.merchant ? String(transaction.merchant).trim() : "",
     }),
   });
 
@@ -237,6 +274,24 @@ export async function getUserSegmentation() {
 
   if (!response.ok) {
     throw new Error(`Failed to fetch ML segmentation: ${response.status}`);
+  }
+
+  return response.json();
+}
+
+export async function getClusterPcaData() {
+  const response = await fetch(`${API_BASE_URL}/api/analytics/cluster-pca`, {
+    headers: getAuthHeaders(),
+  });
+
+  if (response.status === 401) {
+    clearStoredToken();
+    window.location.href = "/login";
+    throw new Error("Session expired. Please log in again.");
+  }
+
+  if (!response.ok) {
+    throw new Error(`Failed to fetch PCA points: ${response.status}`);
   }
 
   return response.json();
@@ -431,6 +486,104 @@ export async function getBudgetPacing() {
   return result;
 }
 
+export async function getMonthlyAnalytics() {
+  const response = await fetch(`${API_BASE_URL}/api/analytics/monthly`, {
+    headers: getAuthHeaders(),
+  });
+
+  if (response.status === 401) {
+    clearStoredToken();
+    window.location.href = "/login";
+    throw new Error("Session expired. Please log in again.");
+  }
+
+  const result = await response.json();
+  if (!response.ok) {
+    throw new Error(result.message || `Failed to fetch monthly analytics: ${response.status}`);
+  }
+
+  return result.data || [];
+}
+
+export async function getCategoriesAnalytics(params = {}) {
+  const qs = buildQueryString(params);
+  const response = await fetch(`${API_BASE_URL}/api/analytics/categories${qs}`, {
+    headers: getAuthHeaders(),
+  });
+
+  if (response.status === 401) {
+    clearStoredToken();
+    window.location.href = "/login";
+    throw new Error("Session expired. Please log in again.");
+  }
+
+  const result = await response.json();
+  if (!response.ok) {
+    throw new Error(result.message || `Failed to fetch category analytics: ${response.status}`);
+  }
+
+  return result.data || [];
+}
+
+export async function getTopMerchants(limit = 10) {
+  const response = await fetch(`${API_BASE_URL}/api/analytics/top-merchants?limit=${limit}`, {
+    headers: getAuthHeaders(),
+  });
+
+  if (response.status === 401) {
+    clearStoredToken();
+    window.location.href = "/login";
+    throw new Error("Session expired. Please log in again.");
+  }
+
+  const result = await response.json();
+  if (!response.ok) {
+    throw new Error(result.message || `Failed to fetch top merchants: ${response.status}`);
+  }
+
+  return result.data || [];
+}
+
+// ----------------- Health Score API -----------------
+
+export async function getHealthScore() {
+  const response = await fetch(`${API_BASE_URL}/api/health-score`, {
+    headers: getAuthHeaders(),
+  });
+
+  if (response.status === 401) {
+    clearStoredToken();
+    window.location.href = "/login";
+    throw new Error("Session expired. Please log in again.");
+  }
+
+  const result = await response.json();
+  if (!response.ok) {
+    throw new Error(result.message || `Failed to fetch health score: ${response.status}`);
+  }
+
+  return result.data;
+}
+
+export async function getHealthScoreHistory() {
+  const response = await fetch(`${API_BASE_URL}/api/health-score/history`, {
+    headers: getAuthHeaders(),
+  });
+
+  if (response.status === 401) {
+    clearStoredToken();
+    window.location.href = "/login";
+    throw new Error("Session expired. Please log in again.");
+  }
+
+  const result = await response.json();
+  if (!response.ok) {
+    throw new Error(result.message || `Failed to fetch health score history: ${response.status}`);
+  }
+
+  return result.data || [];
+}
+
 export async function getBudgets() {
   const response = await fetch(`${API_BASE_URL}/api/budgets`, {
     headers: getAuthHeaders(),
@@ -493,3 +646,68 @@ export async function deleteBudget(id) {
 
   return result;
 }
+
+// ----------------- ML Risk Classification API -----------------
+
+export async function getRiskAssessment(forceRefresh = false) {
+  const endpoint = forceRefresh ? `${API_BASE_URL}/api/ml/risk` : `${API_BASE_URL}/api/ml/risk`;
+  const method = forceRefresh ? "POST" : "GET";
+
+  const response = await fetch(endpoint, {
+    method,
+    headers: getAuthHeaders(),
+  });
+
+  if (response.status === 401) {
+    clearStoredToken();
+    window.location.href = "/login";
+    throw new Error("Session expired. Please log in again.");
+  }
+
+  const result = await response.json();
+  if (!response.ok) {
+    throw new Error(result.message || `Failed to fetch risk assessment: ${response.status}`);
+  }
+
+  return result;
+}
+
+export async function recalculateRiskAssessment() {
+  const response = await fetch(`${API_BASE_URL}/api/ml/risk`, {
+    method: "POST",
+    headers: getAuthHeaders(),
+  });
+
+  if (response.status === 401) {
+    clearStoredToken();
+    window.location.href = "/login";
+    throw new Error("Session expired. Please log in again.");
+  }
+
+  const result = await response.json();
+  if (!response.ok) {
+    throw new Error(result.message || `Failed to compute risk assessment: ${response.status}`);
+  }
+
+  return result;
+}
+
+export async function getRiskModelDiagnostics() {
+  const response = await fetch(`${API_BASE_URL}/api/ml/risk/model-info`, {
+    headers: getAuthHeaders(),
+  });
+
+  if (response.status === 401) {
+    clearStoredToken();
+    window.location.href = "/login";
+    throw new Error("Session expired. Please log in again.");
+  }
+
+  const result = await response.json();
+  if (!response.ok) {
+    throw new Error(result.message || `Failed to fetch risk model info: ${response.status}`);
+  }
+
+  return result;
+}
+

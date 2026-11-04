@@ -1,4 +1,5 @@
 const ML_SERVICE_URL = process.env.ML_SERVICE_URL || "http://127.0.0.1:8000";
+const ML_API_KEY = process.env.ML_API_KEY || "finsight-ml-secret-key-2026";
 
 const DISCRETIONARY_CATEGORIES = new Set([
   "entertainment",
@@ -40,19 +41,15 @@ function computeUserSpendingFeatures(transactions = []) {
   const monthlyExpense = totalExpense / monthsCount;
 
   const savingsRate =
-    totalIncome > 0
-      ? ((totalIncome - totalExpense) / totalIncome) * 100
+    monthlyIncome > 0
+      ? ((monthlyIncome - monthlyExpense) / monthlyIncome) * 100
       : 0;
 
   const expenseRatio =
-    totalIncome > 0
-      ? (totalExpense / totalIncome) * 100
-      : 100;
+    monthlyIncome > 0 ? (monthlyExpense / monthlyIncome) * 100 : 100;
 
   const discretionaryRatio =
-    totalExpense > 0
-      ? discretionaryExpense / totalExpense
-      : 0.3;
+    totalExpense > 0 ? discretionaryExpense / totalExpense : 0.3;
 
   return {
     monthly_income: Math.round(monthlyIncome * 100) / 100,
@@ -65,39 +62,64 @@ function computeUserSpendingFeatures(transactions = []) {
   };
 }
 
-async function requestMlSegmentation(features) {
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 3500);
+async function requestWithRetry(url, options = {}, retries = 2, backoffMs = 150) {
+  let lastError;
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 5000); // 5s timeout
+
+    try {
+      const response = await fetch(url, {
+        ...options,
+        signal: controller.signal,
+      });
+      clearTimeout(timeoutId);
+
+      if (!response.ok) {
+        throw new Error(`ML service returned HTTP ${response.status}`);
+      }
+      return await response.json();
+    } catch (err) {
+      clearTimeout(timeoutId);
+      lastError = err;
+      if (attempt < retries) {
+        await new Promise((resolve) => setTimeout(resolve, backoffMs * (attempt + 1)));
+      }
+    }
+  }
+  throw lastError;
+}
+
+async function requestMlSegmentation(features, customUrl) {
+  const serviceUrl = customUrl || process.env.ML_SERVICE_URL || "http://127.0.0.1:8000";
 
   try {
-    const response = await fetch(`${ML_SERVICE_URL}/segmentation/predict`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        monthly_income: features.monthly_income,
-        monthly_expense: features.monthly_expense,
-        savings_rate: features.savings_rate,
-        expense_ratio: features.expense_ratio,
-        discretionary_ratio: features.discretionary_ratio,
-      }),
-      signal: controller.signal,
-    });
+    const data = await requestWithRetry(
+      `${serviceUrl}/segmentation/predict`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-API-Key": ML_API_KEY,
+        },
+        body: JSON.stringify({
+          monthly_income: features.monthly_income,
+          monthly_expense: features.monthly_expense,
+          savings_rate: features.savings_rate,
+          expense_ratio: features.expense_ratio,
+          discretionary_ratio: features.discretionary_ratio,
+        }),
+      },
+      2, // 2 retries
+      150 // backoff
+    );
 
-    clearTimeout(timeoutId);
-
-    if (!response.ok) {
-      throw new Error(`ML service returned HTTP ${response.status}`);
-    }
-
-    const data = await response.json();
     return {
       available: true,
       source: "python-kmeans",
       ...data,
     };
   } catch (error) {
-    clearTimeout(timeoutId);
-
     // Resilient fallback heuristic if Python ML service is offline
     const isSaver = features.savings_rate >= 30;
     const isHighOutflow = features.savings_rate < 10 || features.expense_ratio > 90;
@@ -129,7 +151,176 @@ async function requestMlSegmentation(features) {
   }
 }
 
+async function requestPcaPoints(customUrl) {
+  const serviceUrl = customUrl || process.env.ML_SERVICE_URL || "http://127.0.0.1:8000";
+
+  try {
+    const data = await requestWithRetry(
+      `${serviceUrl}/segmentation/pca-points`,
+      {
+        method: "GET",
+        headers: {
+          "Content-Type": "application/json",
+          "X-API-Key": ML_API_KEY,
+        },
+      },
+      2,
+      150
+    );
+    return data;
+  } catch (err) {
+    // Fallback PCA coordinates if Python microservice is offline
+    return {
+      success: true,
+      source: "cached-fallback",
+      n_points: 3,
+      explained_variance_ratio: [0.7051, 0.2565],
+      total_explained_variance: 0.9616,
+      pca_points: [],
+      centroids: [
+        { cluster_id: 0, cluster_name: "Disciplined Saver", x: -2.306, y: -0.077, features: { income: 79852.11, savings_rate: 49.01 } },
+        { cluster_id: 1, cluster_name: "High-Outflow Spender", x: 2.183, y: 0.071, features: { income: 41966.17, savings_rate: -4.57 } },
+        { cluster_id: 2, cluster_name: "Balanced Spender", x: 0.123, y: 0.006, features: { income: 55216.09, savings_rate: 20.73 } },
+      ],
+      cluster_sizes: { "0": 196, "1": 199, "2": 205 },
+      metrics: {
+        "3": { k: 3, inertia: 991.14, silhouette_score: 0.4053, davies_bouldin_index: 1.0131 }
+      },
+    };
+  }
+}
+
+async function requestRiskClassification(features, customUrl) {
+  const serviceUrl = customUrl || process.env.ML_SERVICE_URL || "http://127.0.0.1:8000";
+
+  try {
+    const data = await requestWithRetry(
+      `${serviceUrl}/risk/predict`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-API-Key": ML_API_KEY,
+        },
+        body: JSON.stringify({
+          savings_rate: features.savings_rate,
+          debt_ratio: features.debt_ratio,
+          emergency_fund_ratio: features.emergency_fund_ratio,
+          expense_volatility: features.expense_volatility,
+          discretionary_ratio: features.discretionary_ratio,
+        }),
+      },
+      2,
+      150
+    );
+
+    return {
+      available: true,
+      source: "python-ml",
+      ...data,
+    };
+  } catch (error) {
+    // Resilient fallback heuristic if Python ML microservice is offline
+    const sr = Number(features.savings_rate) || 0;
+    const dr = Number(features.debt_ratio) || 0;
+    const ef = Number(features.emergency_fund_ratio) || 0;
+    const ev = Number(features.expense_volatility) || 0;
+    const ds = Number(features.discretionary_ratio) || 0.3;
+
+    let predictedClass = "Medium";
+    let probs = { Low: 0.20, Medium: 0.60, High: 0.20 };
+    let riskScore = 50.0;
+
+    if (sr >= 0.25 && dr <= 0.25 && ef >= 3.0) {
+      predictedClass = "Low";
+      probs = { Low: 0.85, Medium: 0.12, High: 0.03 };
+      riskScore = 18.5;
+    } else if (sr < 0.05 || dr > 0.45 || ef < 1.0) {
+      predictedClass = "High";
+      probs = { Low: 0.04, Medium: 0.16, High: 0.80 };
+      riskScore = 82.0;
+    }
+
+    return {
+      available: false,
+      source: "heuristic-fallback",
+      warning: "Python ML microservice offline. Serving heuristic risk baseline.",
+      predicted_class: predictedClass,
+      probabilities: probs,
+      risk_score: riskScore,
+      top_contributing_features: [
+        { feature: "savings_rate", label: "Savings Rate", user_value: sr, importance_score: 0.85, direction: sr >= 0.2 ? "decreases_risk" : "increases_risk" },
+        { feature: "debt_ratio", label: "Debt Ratio", user_value: dr, importance_score: 0.80, direction: dr > 0.4 ? "increases_risk" : "decreases_risk" },
+        { feature: "emergency_fund_ratio", label: "Emergency Fund Ratio", user_value: ef, importance_score: 0.70, direction: ef >= 3 ? "decreases_risk" : "increases_risk" },
+        { feature: "expense_volatility", label: "Expense Volatility", user_value: ev, importance_score: 0.45, direction: ev > 0.3 ? "increases_risk" : "decreases_risk" },
+        { feature: "discretionary_ratio", label: "Discretionary Ratio", user_value: ds, importance_score: 0.40, direction: ds > 0.4 ? "increases_risk" : "decreases_risk" },
+      ],
+      recommendations: [
+        predictedClass === "Low"
+          ? "Healthy liquidity and solvency buffers indicate strong resilience against unforeseen expenses."
+          : predictedClass === "Medium"
+          ? "Moderate vulnerability detected: prioritize building a 3-month emergency fund and trimming high discretionary spend."
+          : "High risk of cash flow disruption: immediately establish a baseline emergency reserve and reduce debt obligations.",
+      ],
+      model_version: "heuristic-fallback-v1.0",
+      model_architecture: "Heuristic Rules Engine",
+    };
+  }
+}
+
+async function requestRiskModelInfo(customUrl) {
+  const serviceUrl = customUrl || process.env.ML_SERVICE_URL || "http://127.0.0.1:8000";
+
+  try {
+    const data = await requestWithRetry(
+      `${serviceUrl}/risk/model-info`,
+      {
+        method: "GET",
+        headers: {
+          "Content-Type": "application/json",
+          "X-API-Key": ML_API_KEY,
+        },
+      },
+      2,
+      150
+    );
+    return data;
+  } catch (err) {
+    return {
+      success: true,
+      source: "cached-fallback",
+      model_version: "risk-v1.0",
+      best_model_architecture: "Logistic Regression",
+      class_names: ["Low", "Medium", "High"],
+      class_distribution: { Low: 1043, Medium: 429, High: 1028 },
+      evaluation_metrics: {
+        accuracy: 0.892,
+        precision_macro: 0.8642,
+        recall_macro: 0.8993,
+        f1_macro: 0.87,
+        roc_auc_ovr: 0.9777,
+        confusion_matrix: [
+          [188, 21, 0],
+          [3, 80, 3],
+          [0, 27, 178],
+        ],
+      },
+      feature_importance_ranking: [
+        { feature: "savings_rate", importance: 1.25 },
+        { feature: "debt_ratio", importance: 1.15 },
+        { feature: "emergency_fund_ratio", importance: 0.65 },
+        { feature: "expense_volatility", importance: 0.55 },
+        { feature: "discretionary_ratio", importance: 0.42 },
+      ],
+    };
+  }
+}
+
 module.exports = {
+  DISCRETIONARY_CATEGORIES,
   computeUserSpendingFeatures,
   requestMlSegmentation,
+  requestPcaPoints,
+  requestRiskClassification,
+  requestRiskModelInfo,
 };

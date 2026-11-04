@@ -1,9 +1,7 @@
 const jwt = require("jsonwebtoken");
 const ApiError = require("../utils/ApiError");
 const asyncHandler = require("../utils/asyncHandler");
-
-const JWT_SECRET =
-  process.env.JWT_SECRET || "finsight-dev-secret-key-change-in-production";
+const { env } = require("../config/env");
 
 const protect = asyncHandler(async (req, res, next) => {
   let token;
@@ -19,9 +17,9 @@ const protect = asyncHandler(async (req, res, next) => {
   }
 
   try {
-    const decoded = jwt.verify(token, JWT_SECRET);
+    const decoded = jwt.verify(token, env.JWT_SECRET);
 
-    // Attach authenticated user information to request
+    // Attach authenticated user information to request (enforces req.user.id)
     req.user = {
       id: decoded.id,
       email: decoded.email,
@@ -40,5 +38,5 @@ const protect = asyncHandler(async (req, res, next) => {
 
 module.exports = {
   protect,
-  JWT_SECRET,
+  JWT_SECRET: env.JWT_SECRET,
 };

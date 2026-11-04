@@ -1,11 +1,8 @@
-
-
-require("dotenv").config();
-
+const { env } = require("./config/env");
 const app = require("./app");
 const connectDB = require("./config/db");
 
-const PORT = process.env.PORT || 5001;
+const PORT = env.PORT || 5001;
 
 async function startServer() {
   await connectDB();
@@ -16,4 +13,3 @@ async function startServer() {
 }
 
 startServer();
-

@@ -5,6 +5,7 @@ import { createTransaction } from "../../services/api";
 function AddTransactionForm({ onTransactionAdded }) {
   const [form, setForm] = useState({
     title: "",
+    merchant: "",
     amount: "",
     type: "expense",
     category: "",
@@ -51,12 +52,14 @@ function AddTransactionForm({ onTransactionAdded }) {
       await createTransaction({
         ...form,
         title: form.title.trim(),
+        merchant: form.merchant.trim(),
         category: form.category.trim(),
         amount,
       });
 
       setForm({
         title: "",
+        merchant: "",
         amount: "",
         type: "expense",
         category: "",
@@ -94,6 +97,17 @@ function AddTransactionForm({ onTransactionAdded }) {
         </label>
 
         <label>
+          Merchant (optional)
+          <input
+            name="merchant"
+            value={form.merchant}
+            onChange={handleChange}
+            placeholder="e.g. Amazon, HDFC, Shell"
+            maxLength={100}
+          />
+        </label>
+
+        <label>
           Amount (₹)
           <input
             name="amount"
@@ -112,6 +126,7 @@ function AddTransactionForm({ onTransactionAdded }) {
           <select name="type" value={form.type} onChange={handleChange}>
             <option value="expense">Expense</option>
             <option value="income">Income</option>
+            <option value="debt">Debt (Loan / EMI)</option>
           </select>
         </label>
 

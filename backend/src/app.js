@@ -1,6 +1,13 @@
 const express = require("express");
-const cors = require("cors");
+const helmet = require("helmet");
+const morgan = require("morgan");
+const cookieParser = require("cookie-parser");
+const { corsMiddleware } = require("./config/cors");
+const { generalLimiter } = require("./middleware/rateLimit.middleware");
+const { env } = require("./config/env");
+
 const healthRoutes = require("./routes/healthRoutes");
+const healthScoreRoutes = require("./routes/healthScoreRoutes");
 const authRoutes = require("./routes/authRoutes");
 const transactionRoutes = require("./routes/transactionRoutes");
 const uploadRoutes = require("./routes/uploadRoutes");
@@ -9,22 +16,31 @@ const copilotRoutes = require("./routes/copilotRoutes");
 const simulationRoutes = require("./routes/simulationRoutes");
 const scenarioRoutes = require("./routes/scenarioRoutes");
 const budgetRoutes = require("./routes/budgetRoutes");
+const mlRoutes = require("./routes/mlRoutes");
 const notFound = require("./middleware/notFound.middleware");
 const errorHandler = require("./middleware/error.middleware");
 
 const app = express();
 
-const allowedOrigin = process.env.CLIENT_URL || "http://localhost:5173";
+// Security Headers via Helmet
+app.use(helmet());
 
-app.use(
-  cors({
-    origin: allowedOrigin,
-    credentials: true,
-  })
-);
+// HTTP Request Logging via Morgan (skipped during automated test execution)
+if (env.NODE_ENV !== "test") {
+  app.use(morgan("dev"));
+}
 
+// CORS Middleware with origin allow-list
+app.use(corsMiddleware);
+
+// Cookie Parser for httpOnly refresh tokens
+app.use(cookieParser());
+
+// Body Parsers with payload size limits
 app.use(express.json({ limit: "5mb" }));
+app.use(express.urlencoded({ extended: true, limit: "5mb" }));
 
+// Root welcome probe
 app.get("/", (req, res) => {
   res.status(200).json({
     name: "FinSight AI API",
@@ -34,8 +50,13 @@ app.get("/", (req, res) => {
   });
 });
 
+// Apply General Rate Limiter to all /api endpoints
+app.use("/api", generalLimiter);
+
+// API Routes
 app.use("/api/health", healthRoutes);
-app.use("/api/auth", authRoutes);
+app.use("/api/health-score", healthScoreRoutes);
+app.use("/api/auth", authRoutes); // Auth routes have strict brute-force limiting on login & register
 app.use("/api/transactions", transactionRoutes);
 app.use("/api/upload", uploadRoutes);
 app.use("/api/analytics", analyticsRoutes);
@@ -43,6 +64,7 @@ app.use("/api/copilot", copilotRoutes);
 app.use("/api/simulate", simulationRoutes);
 app.use("/api/scenarios", scenarioRoutes);
 app.use("/api/budgets", budgetRoutes);
+app.use("/api/ml", mlRoutes);
 
 // 404 handler for unmatched routes
 app.use(notFound);

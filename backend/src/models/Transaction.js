@@ -23,13 +23,19 @@ const transactionSchema = new mongoose.Schema(
     type: {
       type: String,
       required: true,
-      enum: ["income", "expense"],
+      enum: ["income", "expense", "debt"],
     },
     category: {
       type: String,
       required: true,
       trim: true,
       maxlength: 100,
+    },
+    merchant: {
+      type: String,
+      trim: true,
+      maxlength: 150,
+      default: "",
     },
     date: {
       type: String,
@@ -42,7 +48,9 @@ const transactionSchema = new mongoose.Schema(
   }
 );
 
-// Compound index for user-specific chronological querying and sorting
+// Compound indexes for user-specific chronological, category, and type queries
 transactionSchema.index({ userId: 1, date: -1, createdAt: -1 });
+transactionSchema.index({ userId: 1, category: 1, date: -1 });
+transactionSchema.index({ userId: 1, type: 1, date: -1 });
 
 module.exports = mongoose.model("Transaction", transactionSchema);

@@ -1,7 +1,8 @@
 const mongoose = require("mongoose");
+const { env } = require("./env");
 
 async function connectDB() {
-  const uri = process.env.MONGODB_URI;
+  const uri = env.MONGODB_URI;
 
   if (!uri) {
     console.error(

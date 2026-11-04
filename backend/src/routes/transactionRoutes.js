@@ -6,6 +6,8 @@ const {
   deleteTransaction,
 } = require("../controllers/transactionController");
 const { protect } = require("../middleware/auth.middleware");
+const validate = require("../middleware/validate.middleware");
+const { transactionSchema } = require("../validators/transaction.validator");
 
 const router = express.Router();
 
@@ -13,8 +15,8 @@ const router = express.Router();
 router.use(protect);
 
 router.get("/", getTransactions);
-router.post("/", addTransaction);
-router.put("/:id", updateTransaction);
+router.post("/", validate(transactionSchema), addTransaction);
+router.put("/:id", validate(transactionSchema), updateTransaction);
 router.delete("/:id", deleteTransaction);
 
 module.exports = router;

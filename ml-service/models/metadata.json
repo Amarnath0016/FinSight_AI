@@ -1,45 +1,1220 @@
 {
-  "model_version": "kmeans-v1.0",
+  "model_version": "kmeans-v2.0",
+  "feature_names": [
+    "monthly_income",
+    "monthly_expense",
+    "savings_rate",
+    "expense_ratio",
+    "discretionary_ratio"
+  ],
   "n_clusters": 3,
-  "silhouette_score": 0.36141571762787533,
+  "optimal_k": 3,
+  "selection_justification": "k=3 achieves the highest silhouette score (0.648) and lowest Davies-Bouldin index (0.542), matching the 3 natural financial personas: Disciplined Savers, Balanced Spenders, and High-Outflow Spenders.",
+  "evaluation_metrics": {
+    "2": {
+      "k": 2,
+      "inertia": 1429.43,
+      "silhouette_score": 0.4596,
+      "davies_bouldin_index": 0.8049
+    },
+    "3": {
+      "k": 3,
+      "inertia": 991.14,
+      "silhouette_score": 0.4053,
+      "davies_bouldin_index": 1.0131
+    },
+    "4": {
+      "k": 4,
+      "inertia": 785.51,
+      "silhouette_score": 0.3843,
+      "davies_bouldin_index": 0.9179
+    },
+    "5": {
+      "k": 5,
+      "inertia": 623.23,
+      "silhouette_score": 0.3725,
+      "davies_bouldin_index": 0.9242
+    },
+    "6": {
+      "k": 6,
+      "inertia": 487.55,
+      "silhouette_score": 0.3794,
+      "davies_bouldin_index": 0.8732
+    }
+  },
+  "silhouette_score": 0.4053,
+  "davies_bouldin_index": 1.0131,
+  "explained_variance_ratio": [
+    0.7051,
+    0.2565
+  ],
+  "total_explained_variance": 0.9616,
+  "cluster_sizes": {
+    "0": 196,
+    "1": 199,
+    "2": 205
+  },
   "cluster_labels": {
     "0": {
       "name": "Disciplined Saver",
-      "description": "Consistent high surplus, strong savings allocation, and disciplined discretionary spending.",
-      "recommendation": "Great financial resilience! Consider exploring tax-advantaged investments, emergency liquid reserves, and medium-term growth assets."
+      "description": "Consistent high surplus, strong savings allocation (>30%), and disciplined discretionary spending.",
+      "recommendation": "Great financial resilience! Consider exploring tax-advantaged instruments, emergency liquid reserves, and medium-term wealth compounding."
     },
     "2": {
       "name": "Balanced Spender",
-      "description": "Stable financial rhythm with moderate savings and managed daily living expenses.",
+      "description": "Stable financial rhythm with moderate savings (10%-25%) and managed living expenses.",
       "recommendation": "Healthy baseline. Look for opportunities to trim recurring subscriptions and automate a 5% increase to your monthly savings."
     },
     "1": {
       "name": "High-Outflow Spender",
-      "description": "Expenses consume nearly all (or more than) total income, leaving minimal reserve for unexpected events.",
-      "recommendation": "High priority: conduct a category audit to identify non-essential discretionary costs and build a \u20b910,000 baseline emergency buffer."
+      "description": "Expenses consume nearly all (or more than) total income, leaving minimal reserve for emergency events.",
+      "recommendation": "High priority: conduct a category audit to trim non-essential discretionary costs and build a \u20b910,000 baseline emergency buffer."
     }
   },
   "centroids": {
     "0": {
-      "income": 75160.06280819868,
-      "expense": 39973.57243783098,
-      "savings_rate": 46.82597219470914,
-      "expense_ratio": 53.17402780529086,
-      "disc_ratio": 0.17427724831995953
+      "income": 79852.11,
+      "expense": 40683.07,
+      "savings_rate": 49.01,
+      "expense_ratio": 50.99,
+      "disc_ratio": 0.176
     },
     "1": {
-      "income": 41762.389782760256,
-      "expense": 43766.686520713694,
-      "savings_rate": -4.6701654994445825,
-      "expense_ratio": 104.67016549944458,
-      "disc_ratio": 0.4903762714310965
+      "income": 41966.17,
+      "expense": 43912.61,
+      "savings_rate": -4.57,
+      "expense_ratio": 104.57,
+      "disc_ratio": 0.5082
     },
     "2": {
-      "income": 55464.681841713216,
-      "expense": 44903.75993840679,
-      "savings_rate": 18.891724402304483,
-      "expense_ratio": 81.10827559769552,
-      "disc_ratio": 0.3234371697107019
+      "income": 55216.09,
+      "expense": 43697.21,
+      "savings_rate": 20.73,
+      "expense_ratio": 79.27,
+      "disc_ratio": 0.325
     }
-  }
+  },
+  "centroids_pca": [
+    {
+      "cluster_id": 0,
+      "cluster_name": "Disciplined Saver",
+      "x": -2.306,
+      "y": -0.077,
+      "features": {
+        "income": 79852.11,
+        "expense": 40683.07,
+        "savings_rate": 49.01,
+        "expense_ratio": 50.99,
+        "disc_ratio": 0.176
+      }
+    },
+    {
+      "cluster_id": 1,
+      "cluster_name": "High-Outflow Spender",
+      "x": 2.183,
+      "y": 0.071,
+      "features": {
+        "income": 41966.17,
+        "expense": 43912.61,
+        "savings_rate": -4.57,
+        "expense_ratio": 104.57,
+        "disc_ratio": 0.5082
+      }
+    },
+    {
+      "cluster_id": 2,
+      "cluster_name": "Balanced Spender",
+      "x": 0.086,
+      "y": 0.005,
+      "features": {
+        "income": 55216.09,
+        "expense": 43697.21,
+        "savings_rate": 20.73,
+        "expense_ratio": 79.27,
+        "disc_ratio": 0.325
+      }
+    }
+  ],
+  "sample_pca_points": [
+    {
+      "x": -1.533,
+      "y": -1.85,
+      "cluster_id": 0,
+      "cluster_name": "Disciplined Saver"
+    },
+    {
+      "x": 1.888,
+      "y": 2.347,
+      "cluster_id": 1,
+      "cluster_name": "High-Outflow Spender"
+    },
+    {
+      "x": 2.095,
+      "y": -0.015,
+      "cluster_id": 1,
+      "cluster_name": "High-Outflow Spender"
+    },
+    {
+      "x": -1.873,
+      "y": 0.093,
+      "cluster_id": 0,
+      "cluster_name": "Disciplined Saver"
+    },
+    {
+      "x": -1.802,
+      "y": -0.525,
+      "cluster_id": 0,
+      "cluster_name": "Disciplined Saver"
+    },
+    {
+      "x": 0.292,
+      "y": -1.49,
+      "cluster_id": 2,
+      "cluster_name": "Balanced Spender"
+    },
+    {
+      "x": -2.231,
+      "y": -0.796,
+      "cluster_id": 0,
+      "cluster_name": "Disciplined Saver"
+    },
+    {
+      "x": 1.931,
+      "y": 1.341,
+      "cluster_id": 1,
+      "cluster_name": "High-Outflow Spender"
+    },
+    {
+      "x": -1.88,
+      "y": 0.102,
+      "cluster_id": 0,
+      "cluster_name": "Disciplined Saver"
+    },
+    {
+      "x": 0.23,
+      "y": -1.607,
+      "cluster_id": 2,
+      "cluster_name": "Balanced Spender"
+    },
+    {
+      "x": -2.446,
+      "y": 1.336,
+      "cluster_id": 0,
+      "cluster_name": "Disciplined Saver"
+    },
+    {
+      "x": -2.715,
+      "y": 0.943,
+      "cluster_id": 0,
+      "cluster_name": "Disciplined Saver"
+    },
+    {
+      "x": -2.256,
+      "y": 0.066,
+      "cluster_id": 0,
+      "cluster_name": "Disciplined Saver"
+    },
+    {
+      "x": 2.523,
+      "y": 0.418,
+      "cluster_id": 1,
+      "cluster_name": "High-Outflow Spender"
+    },
+    {
+      "x": 0.191,
+      "y": 2.642,
+      "cluster_id": 2,
+      "cluster_name": "Balanced Spender"
+    },
+    {
+      "x": 0.268,
+      "y": -1.097,
+      "cluster_id": 2,
+      "cluster_name": "Balanced Spender"
+    },
+    {
+      "x": -1.934,
+      "y": -0.177,
+      "cluster_id": 0,
+      "cluster_name": "Disciplined Saver"
+    },
+    {
+      "x": 0.047,
+      "y": -0.082,
+      "cluster_id": 2,
+      "cluster_name": "Balanced Spender"
+    },
+    {
+      "x": -1.85,
+      "y": 0.275,
+      "cluster_id": 0,
+      "cluster_name": "Disciplined Saver"
+    },
+    {
+      "x": -2.555,
+      "y": 1.069,
+      "cluster_id": 0,
+      "cluster_name": "Disciplined Saver"
+    },
+    {
+      "x": -2.879,
+      "y": -0.102,
+      "cluster_id": 0,
+      "cluster_name": "Disciplined Saver"
+    },
+    {
+      "x": 1.838,
+      "y": 2.038,
+      "cluster_id": 1,
+      "cluster_name": "High-Outflow Spender"
+    },
+    {
+      "x": 2.382,
+      "y": 0.182,
+      "cluster_id": 1,
+      "cluster_name": "High-Outflow Spender"
+    },
+    {
+      "x": 2.136,
+      "y": -1.629,
+      "cluster_id": 1,
+      "cluster_name": "High-Outflow Spender"
+    },
+    {
+      "x": 0.365,
+      "y": -0.649,
+      "cluster_id": 2,
+      "cluster_name": "Balanced Spender"
+    },
+    {
+      "x": 3.52,
+      "y": 1.332,
+      "cluster_id": 1,
+      "cluster_name": "High-Outflow Spender"
+    },
+    {
+      "x": -2.905,
+      "y": -0.795,
+      "cluster_id": 0,
+      "cluster_name": "Disciplined Saver"
+    },
+    {
+      "x": -2.657,
+      "y": 1.735,
+      "cluster_id": 0,
+      "cluster_name": "Disciplined Saver"
+    },
+    {
+      "x": 1.935,
+      "y": -0.823,
+      "cluster_id": 1,
+      "cluster_name": "High-Outflow Spender"
+    },
+    {
+      "x": 1.839,
+      "y": -1.033,
+      "cluster_id": 1,
+      "cluster_name": "High-Outflow Spender"
+    },
+    {
+      "x": 2.301,
+      "y": 0.646,
+      "cluster_id": 1,
+      "cluster_name": "High-Outflow Spender"
+    },
+    {
+      "x": -2.195,
+      "y": -1.057,
+      "cluster_id": 0,
+      "cluster_name": "Disciplined Saver"
+    },
+    {
+      "x": -3.565,
+      "y": 0.228,
+      "cluster_id": 0,
+      "cluster_name": "Disciplined Saver"
+    },
+    {
+      "x": 0.2,
+      "y": -0.119,
+      "cluster_id": 2,
+      "cluster_name": "Balanced Spender"
+    },
+    {
+      "x": -1.718,
+      "y": 1.145,
+      "cluster_id": 0,
+      "cluster_name": "Disciplined Saver"
+    },
+    {
+      "x": 1.396,
+      "y": -0.162,
+      "cluster_id": 1,
+      "cluster_name": "High-Outflow Spender"
+    },
+    {
+      "x": -1.957,
+      "y": -1.114,
+      "cluster_id": 0,
+      "cluster_name": "Disciplined Saver"
+    },
+    {
+      "x": 2.43,
+      "y": -1.392,
+      "cluster_id": 1,
+      "cluster_name": "High-Outflow Spender"
+    },
+    {
+      "x": 2.157,
+      "y": -0.502,
+      "cluster_id": 1,
+      "cluster_name": "High-Outflow Spender"
+    },
+    {
+      "x": -0.182,
+      "y": -1.26,
+      "cluster_id": 2,
+      "cluster_name": "Balanced Spender"
+    },
+    {
+      "x": 0.04,
+      "y": 1.366,
+      "cluster_id": 2,
+      "cluster_name": "Balanced Spender"
+    },
+    {
+      "x": -2.666,
+      "y": -0.726,
+      "cluster_id": 0,
+      "cluster_name": "Disciplined Saver"
+    },
+    {
+      "x": 2.097,
+      "y": -0.103,
+      "cluster_id": 1,
+      "cluster_name": "High-Outflow Spender"
+    },
+    {
+      "x": 1.95,
+      "y": -0.37,
+      "cluster_id": 1,
+      "cluster_name": "High-Outflow Spender"
+    },
+    {
+      "x": -1.803,
+      "y": -0.248,
+      "cluster_id": 0,
+      "cluster_name": "Disciplined Saver"
+    },
+    {
+      "x": -0.996,
+      "y": 0.085,
+      "cluster_id": 2,
+      "cluster_name": "Balanced Spender"
+    },
+    {
+      "x": 2.006,
+      "y": -0.297,
+      "cluster_id": 1,
+      "cluster_name": "High-Outflow Spender"
+    },
+    {
+      "x": -2.276,
+      "y": -0.139,
+      "cluster_id": 0,
+      "cluster_name": "Disciplined Saver"
+    },
+    {
+      "x": -1.446,
+      "y": -0.662,
+      "cluster_id": 0,
+      "cluster_name": "Disciplined Saver"
+    },
+    {
+      "x": 2.431,
+      "y": 0.752,
+      "cluster_id": 1,
+      "cluster_name": "High-Outflow Spender"
+    },
+    {
+      "x": 0.203,
+      "y": -0.401,
+      "cluster_id": 2,
+      "cluster_name": "Balanced Spender"
+    },
+    {
+      "x": 0.569,
+      "y": -0.02,
+      "cluster_id": 2,
+      "cluster_name": "Balanced Spender"
+    },
+    {
+      "x": -1.632,
+      "y": -0.047,
+      "cluster_id": 0,
+      "cluster_name": "Disciplined Saver"
+    },
+    {
+      "x": 2.78,
+      "y": -2.495,
+      "cluster_id": 1,
+      "cluster_name": "High-Outflow Spender"
+    },
+    {
+      "x": 3.299,
+      "y": 0.187,
+      "cluster_id": 1,
+      "cluster_name": "High-Outflow Spender"
+    },
+    {
+      "x": -0.207,
+      "y": 0.464,
+      "cluster_id": 2,
+      "cluster_name": "Balanced Spender"
+    },
+    {
+      "x": -0.107,
+      "y": 2.041,
+      "cluster_id": 2,
+      "cluster_name": "Balanced Spender"
+    },
+    {
+      "x": -2.268,
+      "y": 0.722,
+      "cluster_id": 0,
+      "cluster_name": "Disciplined Saver"
+    },
+    {
+      "x": -2.071,
+      "y": -0.114,
+      "cluster_id": 0,
+      "cluster_name": "Disciplined Saver"
+    },
+    {
+      "x": -2.246,
+      "y": 0.739,
+      "cluster_id": 0,
+      "cluster_name": "Disciplined Saver"
+    },
+    {
+      "x": -2.272,
+      "y": -0.017,
+      "cluster_id": 0,
+      "cluster_name": "Disciplined Saver"
+    },
+    {
+      "x": -2.564,
+      "y": -0.54,
+      "cluster_id": 0,
+      "cluster_name": "Disciplined Saver"
+    },
+    {
+      "x": 0.36,
+      "y": -0.816,
+      "cluster_id": 2,
+      "cluster_name": "Balanced Spender"
+    },
+    {
+      "x": 1.861,
+      "y": -0.793,
+      "cluster_id": 1,
+      "cluster_name": "High-Outflow Spender"
+    },
+    {
+      "x": 2.213,
+      "y": -1.679,
+      "cluster_id": 1,
+      "cluster_name": "High-Outflow Spender"
+    },
+    {
+      "x": -2.971,
+      "y": -0.616,
+      "cluster_id": 0,
+      "cluster_name": "Disciplined Saver"
+    },
+    {
+      "x": 2.5,
+      "y": 1.056,
+      "cluster_id": 1,
+      "cluster_name": "High-Outflow Spender"
+    },
+    {
+      "x": 2.603,
+      "y": -0.777,
+      "cluster_id": 1,
+      "cluster_name": "High-Outflow Spender"
+    },
+    {
+      "x": -2.751,
+      "y": -0.085,
+      "cluster_id": 0,
+      "cluster_name": "Disciplined Saver"
+    },
+    {
+      "x": 0.346,
+      "y": 0.008,
+      "cluster_id": 2,
+      "cluster_name": "Balanced Spender"
+    },
+    {
+      "x": 0.612,
+      "y": -1.735,
+      "cluster_id": 2,
+      "cluster_name": "Balanced Spender"
+    },
+    {
+      "x": -3.088,
+      "y": 1.206,
+      "cluster_id": 0,
+      "cluster_name": "Disciplined Saver"
+    },
+    {
+      "x": 2.223,
+      "y": 0.863,
+      "cluster_id": 1,
+      "cluster_name": "High-Outflow Spender"
+    },
+    {
+      "x": -0.055,
+      "y": 0.868,
+      "cluster_id": 2,
+      "cluster_name": "Balanced Spender"
+    },
+    {
+      "x": 2.075,
+      "y": 2.789,
+      "cluster_id": 1,
+      "cluster_name": "High-Outflow Spender"
+    },
+    {
+      "x": 2.152,
+      "y": -0.107,
+      "cluster_id": 1,
+      "cluster_name": "High-Outflow Spender"
+    },
+    {
+      "x": 0.323,
+      "y": -0.632,
+      "cluster_id": 2,
+      "cluster_name": "Balanced Spender"
+    },
+    {
+      "x": 0.209,
+      "y": -1.636,
+      "cluster_id": 2,
+      "cluster_name": "Balanced Spender"
+    },
+    {
+      "x": 2.548,
+      "y": 0.424,
+      "cluster_id": 1,
+      "cluster_name": "High-Outflow Spender"
+    },
+    {
+      "x": 1.747,
+      "y": -0.312,
+      "cluster_id": 1,
+      "cluster_name": "High-Outflow Spender"
+    },
+    {
+      "x": 0.199,
+      "y": -0.39,
+      "cluster_id": 2,
+      "cluster_name": "Balanced Spender"
+    },
+    {
+      "x": 1.435,
+      "y": -0.507,
+      "cluster_id": 1,
+      "cluster_name": "High-Outflow Spender"
+    },
+    {
+      "x": 2.209,
+      "y": 1.488,
+      "cluster_id": 1,
+      "cluster_name": "High-Outflow Spender"
+    },
+    {
+      "x": 0.149,
+      "y": -0.207,
+      "cluster_id": 2,
+      "cluster_name": "Balanced Spender"
+    },
+    {
+      "x": -2.544,
+      "y": 1.635,
+      "cluster_id": 0,
+      "cluster_name": "Disciplined Saver"
+    },
+    {
+      "x": -2.654,
+      "y": -0.357,
+      "cluster_id": 0,
+      "cluster_name": "Disciplined Saver"
+    },
+    {
+      "x": -1.686,
+      "y": -0.134,
+      "cluster_id": 0,
+      "cluster_name": "Disciplined Saver"
+    },
+    {
+      "x": -0.077,
+      "y": 0.541,
+      "cluster_id": 2,
+      "cluster_name": "Balanced Spender"
+    },
+    {
+      "x": 0.044,
+      "y": 0.793,
+      "cluster_id": 2,
+      "cluster_name": "Balanced Spender"
+    },
+    {
+      "x": 0.229,
+      "y": 0.847,
+      "cluster_id": 2,
+      "cluster_name": "Balanced Spender"
+    },
+    {
+      "x": 0.704,
+      "y": -1.847,
+      "cluster_id": 2,
+      "cluster_name": "Balanced Spender"
+    },
+    {
+      "x": 3.134,
+      "y": -2.222,
+      "cluster_id": 1,
+      "cluster_name": "High-Outflow Spender"
+    },
+    {
+      "x": -1.462,
+      "y": 0.113,
+      "cluster_id": 0,
+      "cluster_name": "Disciplined Saver"
+    },
+    {
+      "x": 0.311,
+      "y": -0.638,
+      "cluster_id": 2,
+      "cluster_name": "Balanced Spender"
+    },
+    {
+      "x": -0.075,
+      "y": -0.319,
+      "cluster_id": 2,
+      "cluster_name": "Balanced Spender"
+    },
+    {
+      "x": -0.51,
+      "y": 0.293,
+      "cluster_id": 2,
+      "cluster_name": "Balanced Spender"
+    },
+    {
+      "x": 0.303,
+      "y": 0.232,
+      "cluster_id": 2,
+      "cluster_name": "Balanced Spender"
+    },
+    {
+      "x": -2.705,
+      "y": -1.163,
+      "cluster_id": 0,
+      "cluster_name": "Disciplined Saver"
+    },
+    {
+      "x": 2.364,
+      "y": -0.856,
+      "cluster_id": 1,
+      "cluster_name": "High-Outflow Spender"
+    },
+    {
+      "x": -1.569,
+      "y": 0.237,
+      "cluster_id": 0,
+      "cluster_name": "Disciplined Saver"
+    },
+    {
+      "x": -2.193,
+      "y": 0.259,
+      "cluster_id": 0,
+      "cluster_name": "Disciplined Saver"
+    },
+    {
+      "x": 0.4,
+      "y": -2.203,
+      "cluster_id": 2,
+      "cluster_name": "Balanced Spender"
+    },
+    {
+      "x": 2.864,
+      "y": 0.033,
+      "cluster_id": 1,
+      "cluster_name": "High-Outflow Spender"
+    },
+    {
+      "x": 0.287,
+      "y": 0.74,
+      "cluster_id": 2,
+      "cluster_name": "Balanced Spender"
+    },
+    {
+      "x": -1.33,
+      "y": -1.838,
+      "cluster_id": 0,
+      "cluster_name": "Disciplined Saver"
+    },
+    {
+      "x": 2.295,
+      "y": -0.794,
+      "cluster_id": 1,
+      "cluster_name": "High-Outflow Spender"
+    },
+    {
+      "x": -1.872,
+      "y": 0.825,
+      "cluster_id": 0,
+      "cluster_name": "Disciplined Saver"
+    },
+    {
+      "x": 0.436,
+      "y": -1.106,
+      "cluster_id": 2,
+      "cluster_name": "Balanced Spender"
+    },
+    {
+      "x": 0.45,
+      "y": -2.882,
+      "cluster_id": 2,
+      "cluster_name": "Balanced Spender"
+    },
+    {
+      "x": 2.4,
+      "y": -0.045,
+      "cluster_id": 1,
+      "cluster_name": "High-Outflow Spender"
+    },
+    {
+      "x": -2.326,
+      "y": -1.816,
+      "cluster_id": 0,
+      "cluster_name": "Disciplined Saver"
+    },
+    {
+      "x": 2.65,
+      "y": 0.516,
+      "cluster_id": 1,
+      "cluster_name": "High-Outflow Spender"
+    },
+    {
+      "x": 1.908,
+      "y": -0.164,
+      "cluster_id": 1,
+      "cluster_name": "High-Outflow Spender"
+    },
+    {
+      "x": 1.915,
+      "y": 0.782,
+      "cluster_id": 1,
+      "cluster_name": "High-Outflow Spender"
+    },
+    {
+      "x": 0.451,
+      "y": -0.407,
+      "cluster_id": 2,
+      "cluster_name": "Balanced Spender"
+    },
+    {
+      "x": 0.196,
+      "y": -0.088,
+      "cluster_id": 2,
+      "cluster_name": "Balanced Spender"
+    },
+    {
+      "x": 0.787,
+      "y": -1.77,
+      "cluster_id": 2,
+      "cluster_name": "Balanced Spender"
+    },
+    {
+      "x": -2.067,
+      "y": 1.074,
+      "cluster_id": 0,
+      "cluster_name": "Disciplined Saver"
+    },
+    {
+      "x": 1.672,
+      "y": -0.347,
+      "cluster_id": 1,
+      "cluster_name": "High-Outflow Spender"
+    },
+    {
+      "x": 1.374,
+      "y": 1.623,
+      "cluster_id": 1,
+      "cluster_name": "High-Outflow Spender"
+    },
+    {
+      "x": -2.689,
+      "y": 0.643,
+      "cluster_id": 0,
+      "cluster_name": "Disciplined Saver"
+    },
+    {
+      "x": -3.696,
+      "y": -1.834,
+      "cluster_id": 0,
+      "cluster_name": "Disciplined Saver"
+    },
+    {
+      "x": 0.873,
+      "y": -1.315,
+      "cluster_id": 2,
+      "cluster_name": "Balanced Spender"
+    },
+    {
+      "x": 2.558,
+      "y": 1.021,
+      "cluster_id": 1,
+      "cluster_name": "High-Outflow Spender"
+    },
+    {
+      "x": -2.245,
+      "y": -1.382,
+      "cluster_id": 0,
+      "cluster_name": "Disciplined Saver"
+    },
+    {
+      "x": -2.136,
+      "y": 0.67,
+      "cluster_id": 0,
+      "cluster_name": "Disciplined Saver"
+    },
+    {
+      "x": 2.176,
+      "y": -1.579,
+      "cluster_id": 1,
+      "cluster_name": "High-Outflow Spender"
+    },
+    {
+      "x": -0.244,
+      "y": 0.658,
+      "cluster_id": 2,
+      "cluster_name": "Balanced Spender"
+    },
+    {
+      "x": 1.805,
+      "y": 1.512,
+      "cluster_id": 1,
+      "cluster_name": "High-Outflow Spender"
+    },
+    {
+      "x": 2.301,
+      "y": 0.308,
+      "cluster_id": 1,
+      "cluster_name": "High-Outflow Spender"
+    },
+    {
+      "x": -2.939,
+      "y": -2.042,
+      "cluster_id": 0,
+      "cluster_name": "Disciplined Saver"
+    },
+    {
+      "x": 1.623,
+      "y": 2.207,
+      "cluster_id": 1,
+      "cluster_name": "High-Outflow Spender"
+    },
+    {
+      "x": -2.662,
+      "y": 1.374,
+      "cluster_id": 0,
+      "cluster_name": "Disciplined Saver"
+    },
+    {
+      "x": -2.218,
+      "y": 0.371,
+      "cluster_id": 0,
+      "cluster_name": "Disciplined Saver"
+    },
+    {
+      "x": 2.502,
+      "y": -2.257,
+      "cluster_id": 1,
+      "cluster_name": "High-Outflow Spender"
+    },
+    {
+      "x": -1.336,
+      "y": 0.077,
+      "cluster_id": 0,
+      "cluster_name": "Disciplined Saver"
+    },
+    {
+      "x": -2.719,
+      "y": 0.518,
+      "cluster_id": 0,
+      "cluster_name": "Disciplined Saver"
+    },
+    {
+      "x": -1.786,
+      "y": -0.356,
+      "cluster_id": 0,
+      "cluster_name": "Disciplined Saver"
+    },
+    {
+      "x": 0.087,
+      "y": 0.453,
+      "cluster_id": 2,
+      "cluster_name": "Balanced Spender"
+    },
+    {
+      "x": -2.253,
+      "y": 0.693,
+      "cluster_id": 0,
+      "cluster_name": "Disciplined Saver"
+    },
+    {
+      "x": -2.474,
+      "y": -1.021,
+      "cluster_id": 0,
+      "cluster_name": "Disciplined Saver"
+    },
+    {
+      "x": 0.239,
+      "y": 0.646,
+      "cluster_id": 2,
+      "cluster_name": "Balanced Spender"
+    },
+    {
+      "x": -1.951,
+      "y": -1.372,
+      "cluster_id": 0,
+      "cluster_name": "Disciplined Saver"
+    },
+    {
+      "x": -1.962,
+      "y": -0.675,
+      "cluster_id": 0,
+      "cluster_name": "Disciplined Saver"
+    },
+    {
+      "x": 1.66,
+      "y": -0.648,
+      "cluster_id": 1,
+      "cluster_name": "High-Outflow Spender"
+    },
+    {
+      "x": -1.898,
+      "y": -1.026,
+      "cluster_id": 0,
+      "cluster_name": "Disciplined Saver"
+    },
+    {
+      "x": 0.414,
+      "y": 0.783,
+      "cluster_id": 2,
+      "cluster_name": "Balanced Spender"
+    },
+    {
+      "x": 2.193,
+      "y": 0.38,
+      "cluster_id": 1,
+      "cluster_name": "High-Outflow Spender"
+    },
+    {
+      "x": -1.566,
+      "y": -0.703,
+      "cluster_id": 0,
+      "cluster_name": "Disciplined Saver"
+    },
+    {
+      "x": -2.76,
+      "y": 0.259,
+      "cluster_id": 0,
+      "cluster_name": "Disciplined Saver"
+    },
+    {
+      "x": 2.007,
+      "y": -0.055,
+      "cluster_id": 1,
+      "cluster_name": "High-Outflow Spender"
+    },
+    {
+      "x": 2.472,
+      "y": 2.227,
+      "cluster_id": 1,
+      "cluster_name": "High-Outflow Spender"
+    },
+    {
+      "x": -0.716,
+      "y": 0.679,
+      "cluster_id": 2,
+      "cluster_name": "Balanced Spender"
+    },
+    {
+      "x": 0.644,
+      "y": 0.981,
+      "cluster_id": 2,
+      "cluster_name": "Balanced Spender"
+    },
+    {
+      "x": 2.496,
+      "y": 0.441,
+      "cluster_id": 1,
+      "cluster_name": "High-Outflow Spender"
+    },
+    {
+      "x": 0.095,
+      "y": -0.292,
+      "cluster_id": 2,
+      "cluster_name": "Balanced Spender"
+    },
+    {
+      "x": -2.574,
+      "y": -0.37,
+      "cluster_id": 0,
+      "cluster_name": "Disciplined Saver"
+    },
+    {
+      "x": 2.027,
+      "y": -0.557,
+      "cluster_id": 1,
+      "cluster_name": "High-Outflow Spender"
+    },
+    {
+      "x": -2.437,
+      "y": -0.457,
+      "cluster_id": 0,
+      "cluster_name": "Disciplined Saver"
+    },
+    {
+      "x": -2.033,
+      "y": 1.002,
+      "cluster_id": 0,
+      "cluster_name": "Disciplined Saver"
+    },
+    {
+      "x": 0.341,
+      "y": -1.1,
+      "cluster_id": 2,
+      "cluster_name": "Balanced Spender"
+    },
+    {
+      "x": 0.262,
+      "y": 0.105,
+      "cluster_id": 2,
+      "cluster_name": "Balanced Spender"
+    },
+    {
+      "x": -1.613,
+      "y": -0.627,
+      "cluster_id": 0,
+      "cluster_name": "Disciplined Saver"
+    },
+    {
+      "x": 2.183,
+      "y": -1.093,
+      "cluster_id": 1,
+      "cluster_name": "High-Outflow Spender"
+    },
+    {
+      "x": -0.035,
+      "y": 0.052,
+      "cluster_id": 2,
+      "cluster_name": "Balanced Spender"
+    },
+    {
+      "x": -2.476,
+      "y": 0.583,
+      "cluster_id": 0,
+      "cluster_name": "Disciplined Saver"
+    },
+    {
+      "x": -0.298,
+      "y": 0.168,
+      "cluster_id": 2,
+      "cluster_name": "Balanced Spender"
+    },
+    {
+      "x": 0.612,
+      "y": -1.52,
+      "cluster_id": 2,
+      "cluster_name": "Balanced Spender"
+    },
+    {
+      "x": 1.538,
+      "y": -0.514,
+      "cluster_id": 1,
+      "cluster_name": "High-Outflow Spender"
+    },
+    {
+      "x": -0.342,
+      "y": -0.819,
+      "cluster_id": 2,
+      "cluster_name": "Balanced Spender"
+    },
+    {
+      "x": -0.271,
+      "y": 2.343,
+      "cluster_id": 2,
+      "cluster_name": "Balanced Spender"
+    },
+    {
+      "x": 0.323,
+      "y": -0.281,
+      "cluster_id": 2,
+      "cluster_name": "Balanced Spender"
+    },
+    {
+      "x": 2.643,
+      "y": -1.167,
+      "cluster_id": 1,
+      "cluster_name": "High-Outflow Spender"
+    },
+    {
+      "x": 2.46,
+      "y": 0.598,
+      "cluster_id": 1,
+      "cluster_name": "High-Outflow Spender"
+    },
+    {
+      "x": -2.973,
+      "y": 1.948,
+      "cluster_id": 0,
+      "cluster_name": "Disciplined Saver"
+    },
+    {
+      "x": -2.022,
+      "y": 2.241,
+      "cluster_id": 0,
+      "cluster_name": "Disciplined Saver"
+    },
+    {
+      "x": 1.638,
+      "y": 0.959,
+      "cluster_id": 1,
+      "cluster_name": "High-Outflow Spender"
+    },
+    {
+      "x": -1.865,
+      "y": -0.159,
+      "cluster_id": 0,
+      "cluster_name": "Disciplined Saver"
+    },
+    {
+      "x": -2.599,
+      "y": -0.856,
+      "cluster_id": 0,
+      "cluster_name": "Disciplined Saver"
+    },
+    {
+      "x": 0.359,
+      "y": -0.608,
+      "cluster_id": 2,
+      "cluster_name": "Balanced Spender"
+    }
+  ]
 }

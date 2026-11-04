@@ -1,8 +1,22 @@
+const crypto = require("crypto");
 const Transaction = require("../models/Transaction");
 const ApiError = require("../utils/ApiError");
 const asyncHandler = require("../utils/asyncHandler");
 const { parseAndValidateCsv } = require("../services/csv.service");
 const { validateTransaction } = require("./transactionController");
+
+// Generates a deterministic hash for duplicate detection: userId + date + amount + title + type
+function computeTransactionHash(userId, date, amount, title, type) {
+  const normalized = [
+    String(userId || ""),
+    String(date || "").trim(),
+    Number(amount).toFixed(2),
+    String(title || "").trim().toLowerCase(),
+    String(type || "").trim().toLowerCase(),
+  ].join("|");
+
+  return crypto.createHash("sha256").update(normalized).digest("hex");
+}
 
 // POST /api/upload/preview
 const previewCsv = asyncHandler(async (req, res) => {
@@ -17,20 +31,25 @@ const previewCsv = asyncHandler(async (req, res) => {
 
   const result = parseAndValidateCsv(csvContent);
 
-  // Optional: check against existing transactions in DB for duplicates
+  // Check against existing transactions in DB for duplicates using deterministic hash
   const existingTransactions = await Transaction.find({
     userId: req.user.id,
-  }).select("date amount type title category");
+  }).select("userId date amount type title");
 
   const existingSignatures = new Set(
-    existingTransactions.map(
-      (tx) =>
-        `${tx.date}|${tx.amount}|${tx.type}|${tx.title.toLowerCase()}|${tx.category.toLowerCase()}`
+    existingTransactions.map((tx) =>
+      computeTransactionHash(tx.userId, tx.date, tx.amount, tx.title, tx.type)
     )
   );
 
   const flaggedValid = result.validTransactions.map((tx) => {
-    const signature = `${tx.date}|${tx.amount}|${tx.type}|${tx.title.toLowerCase()}|${tx.category.toLowerCase()}`;
+    const signature = computeTransactionHash(
+      req.user.id,
+      tx.date,
+      tx.amount,
+      tx.title,
+      tx.type
+    );
     return {
       ...tx,
       isExistingDuplicate: existingSignatures.has(signature),
@@ -60,34 +79,72 @@ const commitCsv = asyncHandler(async (req, res) => {
     throw ApiError.badRequest("No valid transactions provided for import.");
   }
 
-  // Validate each transaction before persisting
-  const prepared = [];
+  // Retrieve existing user transactions to detect duplicates using deterministic hash
+  const existingRecords = await Transaction.find({ userId: req.user.id })
+    .select("userId date amount title type")
+    .lean();
+
+  const existingHashes = new Set(
+    existingRecords.map((tx) =>
+      computeTransactionHash(tx.userId, tx.date, tx.amount, tx.title, tx.type)
+    )
+  );
+
+  const seenInBatchHashes = new Set();
+  const toInsert = [];
+  let skippedCount = 0;
+
   for (const item of transactions) {
     if (!validateTransaction(item)) {
       throw ApiError.badRequest(
         `Invalid transaction data encountered: ${item.title || "Untitled"}`
       );
     }
-    prepared.push({
-      title: item.title.trim(),
-      amount: Number(item.amount),
-      type: item.type,
-      category: item.category.trim(),
-      date: item.date,
-      userId: req.user.id,
-    });
+
+    const rowHash = computeTransactionHash(
+      req.user.id,
+      item.date,
+      item.amount,
+      item.title,
+      item.type
+    );
+
+    if (existingHashes.has(rowHash) || seenInBatchHashes.has(rowHash)) {
+      skippedCount++;
+    } else {
+      seenInBatchHashes.add(rowHash);
+      toInsert.push({
+        title: item.title.trim(),
+        amount: Number(item.amount),
+        type: item.type,
+        category: item.category.trim(),
+        merchant: item.merchant ? String(item.merchant).trim() : "",
+        date: item.date,
+        userId: req.user.id,
+      });
+    }
   }
 
-  const inserted = await Transaction.insertMany(prepared, { ordered: false });
+  let insertedCount = 0;
+  if (toInsert.length > 0) {
+    const inserted = await Transaction.insertMany(toInsert, { ordered: false });
+    insertedCount = inserted.length;
+  }
 
-  return res.status(201).json({
+  return res.status(200).json({
     success: true,
-    message: `Successfully imported ${inserted.length} transactions.`,
-    insertedCount: inserted.length,
+    message: `Import processed: ${insertedCount} inserted, ${skippedCount} skipped.`,
+    insertedCount,
+    skippedCount,
+    counts: {
+      inserted: insertedCount,
+      skipped: skippedCount,
+    },
   });
 });
 
 module.exports = {
+  computeTransactionHash,
   previewCsv,
   commitCsv,
 };

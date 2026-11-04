@@ -10,7 +10,8 @@ function normalizeHeader(header) {
     .replace(/[^a-z0-9]/g, "");
 
   if (["date", "transactiondate", "txdate", "time"].includes(clean)) return "date";
-  if (["title", "description", "desc", "merchant", "payee", "name"].includes(clean)) return "title";
+  if (["title", "description", "desc", "name"].includes(clean)) return "title";
+  if (["merchant", "vendor", "store", "payee", "seller"].includes(clean)) return "merchant";
   if (["amount", "sum", "cost", "value", "price"].includes(clean)) return "amount";
   if (["type", "transactiontype", "txtype"].includes(clean)) return "type";
   if (["category", "tag", "group", "class"].includes(clean)) return "category";
@@ -83,12 +84,17 @@ function parseAndValidateCsv(bufferString) {
     const rowNumber = index + 2; // +1 for 0-index, +1 for header line
     const errors = [];
 
-    // Title validation
+    // Title and Merchant extraction
     const rawTitle = row.title || row.description || row.merchant;
+    const rawMerchant = row.merchant || "";
     if (!rawTitle || typeof rawTitle !== "string" || !rawTitle.trim()) {
       errors.push("Missing or empty transaction title");
     } else if (rawTitle.trim().length > 150) {
       errors.push("Title exceeds maximum length of 150 characters");
+    }
+
+    if (rawMerchant && String(rawMerchant).trim().length > 150) {
+      errors.push("Merchant exceeds maximum length of 150 characters");
     }
 
     // Amount validation
@@ -102,12 +108,14 @@ function parseAndValidateCsv(bufferString) {
 
     // Type validation
     let rawType = (row.type || "").toLowerCase().trim();
-    if (!rawType) {
+    if (["emi", "loan", "debt", "repayment"].includes(rawType)) {
+      rawType = "debt";
+    } else if (!rawType) {
       // Default to expense if not specified
       rawType = "expense";
     }
-    if (!["income", "expense"].includes(rawType)) {
-      errors.push(`Invalid transaction type '${row.type}'. Expected 'income' or 'expense'`);
+    if (!["income", "expense", "debt"].includes(rawType)) {
+      errors.push(`Invalid transaction type '${row.type}'. Expected 'income', 'expense', or 'debt'`);
     }
 
     // Category validation
@@ -134,6 +142,7 @@ function parseAndValidateCsv(bufferString) {
     }
 
     const title = rawTitle.trim();
+    const merchant = String(rawMerchant || "").trim();
     const category = rawCategory.trim();
     const amount = Number(parsedAmount.toFixed(2));
     const type = rawType;
@@ -154,6 +163,7 @@ function parseAndValidateCsv(bufferString) {
 
     validTransactions.push({
       title,
+      merchant,
       amount,
       type,
       category,

@@ -38,11 +38,13 @@ export function filterTransactions(transactions = [], filters = {}) {
 
   return transactions.filter((transaction) => {
     const title = String(transaction.title || "").toLowerCase();
+    const merchant = String(transaction.merchant || "").toLowerCase();
     const transactionCategory = String(
       transaction.category || ""
     );
 
-    const matchesSearch = title.includes(normalizedSearch);
+    const matchesSearch =
+      title.includes(normalizedSearch) || merchant.includes(normalizedSearch);
 
     const matchesType =
       type === "all" || transaction.type === type;

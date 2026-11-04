@@ -28,6 +28,18 @@ test("validates an income transaction", () => {
   );
 });
 
+test("validates a debt transaction with optional merchant", () => {
+  assert.equal(
+    validateTransaction({
+      ...validPayload,
+      type: "debt",
+      merchant: "HDFC Bank",
+      category: "Loans",
+    }),
+    true
+  );
+});
+
 test("rejects empty title or whitespace-only title", () => {
   assert.equal(
     validateTransaction({ ...validPayload, title: "" }),
@@ -128,6 +140,26 @@ test("buildTransactionData trims string fields and casts amount to Number", () =
     amount: 1500,
     type: "expense",
     category: "Utilities",
+    date: "2026-10-10",
+  });
+});
+
+test("buildTransactionData preserves merchant when provided", () => {
+  const result = buildTransactionData({
+    title: "  Grocery Shopping  ",
+    merchant: "  Supermart  ",
+    amount: "2500",
+    type: "expense",
+    category: "Food",
+    date: "2026-10-10",
+  });
+
+  assert.deepEqual(result, {
+    title: "Grocery Shopping",
+    merchant: "Supermart",
+    amount: 2500,
+    type: "expense",
+    category: "Food",
     date: "2026-10-10",
   });
 });

@@ -2,68 +2,132 @@ const mongoose = require("mongoose");
 const Transaction = require("../models/Transaction");
 const ApiError = require("../utils/ApiError");
 const asyncHandler = require("../utils/asyncHandler");
+const { transactionSchema } = require("../validators/transaction.validator");
 
+// Helper function backed by Zod schema for test and backward compatibility
 function validateTransaction(body = {}) {
-  const { title, amount, type, category, date } = body;
-
-  const validDate =
-    typeof date === "string" &&
-    /^\d{4}-\d{2}-\d{2}$/.test(date) &&
-    Number.isFinite(Date.parse(date)) &&
-    new Date(date).toISOString().slice(0, 10) === date;
-
-  return (
-    typeof title === "string" &&
-    title.trim().length > 0 &&
-    title.trim().length <= 150 &&
-    amount !== "" &&
-    amount !== null &&
-    amount !== undefined &&
-    Number.isFinite(Number(amount)) &&
-    Number(amount) > 0 &&
-    Number(amount) <= 1_000_000_000_000 &&
-    ["income", "expense"].includes(type) &&
-    typeof category === "string" &&
-    category.trim().length > 0 &&
-    category.trim().length <= 100 &&
-    validDate
-  );
+  const result = transactionSchema.safeParse(body);
+  return result.success;
 }
 
 function buildTransactionData(body) {
-  return {
-    title: body.title.trim(),
+  const parsed = transactionSchema.safeParse(body);
+  if (parsed.success) {
+    const data = {
+      title: parsed.data.title,
+      amount: parsed.data.amount,
+      type: parsed.data.type,
+      category: parsed.data.category,
+      date: parsed.data.date,
+    };
+    if (parsed.data.merchant) {
+      data.merchant = parsed.data.merchant;
+    }
+    return data;
+  }
+
+  // Fallback if called with raw object in legacy tests
+  const data = {
+    title: typeof body.title === "string" ? body.title.trim() : "",
     amount: Number(body.amount),
     type: body.type,
-    category: body.category.trim(),
+    category: typeof body.category === "string" ? body.category.trim() : "",
     date: body.date,
   };
+  if (body.merchant) {
+    data.merchant = String(body.merchant).trim();
+  }
+  return data;
 }
 
-// GET /api/transactions (User-scoped)
+// GET /api/transactions (User-scoped with filtering, sorting, and pagination)
 const getTransactions = asyncHandler(async (req, res) => {
   const userId = req.user.id;
+  const { page, limit, sortBy, order, search, from, to, category, type } = req.query;
 
-  const transactions = await Transaction.find({ userId }).sort({
-    date: -1,
-    createdAt: -1,
-  });
+  const query = { userId };
+
+  // Filter by transaction type (income, expense, debt)
+  if (type && ["income", "expense", "debt"].includes(type.toLowerCase())) {
+    query.type = type.toLowerCase();
+  }
+
+  // Filter by category
+  if (category && category !== "all") {
+    const escapedCat = String(category).trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    query.category = { $regex: new RegExp(`^${escapedCat}$`, "i") };
+  }
+
+  // Date range filtering (from, to in YYYY-MM-DD format)
+  if (from || to) {
+    query.date = {};
+    if (from) query.date.$gte = String(from).trim();
+    if (to) query.date.$lte = String(to).trim();
+  }
+
+  // Free-text search on title, merchant, or category
+  if (search && String(search).trim()) {
+    const escapedSearch = String(search).trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const searchRegex = new RegExp(escapedSearch, "i");
+    query.$or = [
+      { title: searchRegex },
+      { merchant: searchRegex },
+      { category: searchRegex },
+    ];
+  }
+
+  // Sort configuration
+  const validSortFields = ["date", "amount", "title", "category", "merchant", "type", "createdAt"];
+  const sortField = validSortFields.includes(sortBy) ? sortBy : "date";
+  const sortDirection = order && String(order).toLowerCase() === "asc" ? 1 : -1;
+  const sortObj = { [sortField]: sortDirection };
+  if (sortField !== "createdAt") {
+    sortObj.createdAt = -1;
+  }
+
+  const total = await Transaction.countDocuments(query);
+
+  let transactions;
+  let pageNum = Math.max(1, parseInt(page, 10) || 1);
+  let limitNum;
+  let totalPages;
+
+  if (limit === "all") {
+    transactions = await Transaction.find(query).sort(sortObj);
+    limitNum = total;
+    pageNum = 1;
+    totalPages = 1;
+  } else {
+    limitNum = Math.min(500, Math.max(1, parseInt(limit, 10) || 20));
+    const skip = (pageNum - 1) * limitNum;
+    transactions = await Transaction.find(query).sort(sortObj).skip(skip).limit(limitNum);
+    totalPages = Math.ceil(total / limitNum) || (total === 0 ? 0 : 1);
+  }
 
   return res.status(200).json({
     success: true,
     count: transactions.length,
     data: transactions,
+    meta: {
+      total,
+      page: pageNum,
+      pages: totalPages,
+      limit: limitNum,
+    },
   });
 });
 
 // POST /api/transactions (Associated with authenticated user)
 const addTransaction = asyncHandler(async (req, res) => {
-  if (!validateTransaction(req.body)) {
-    throw ApiError.badRequest("Please provide valid transaction details");
+  const parseResult = transactionSchema.safeParse(req.body);
+  if (!parseResult.success) {
+    const issues = parseResult.error.issues || [];
+    const errorMsg = issues.map((e) => e.message).join("; ");
+    throw ApiError.badRequest(`Please provide valid transaction details: ${errorMsg}`);
   }
 
   const transactionData = {
-    ...buildTransactionData(req.body),
+    ...parseResult.data,
     userId: req.user.id,
   };
 
@@ -81,13 +145,16 @@ const updateTransaction = asyncHandler(async (req, res) => {
     throw ApiError.badRequest("Invalid transaction ID");
   }
 
-  if (!validateTransaction(req.body)) {
-    throw ApiError.badRequest("Please provide valid transaction details");
+  const parseResult = transactionSchema.safeParse(req.body);
+  if (!parseResult.success) {
+    const issues = parseResult.error.issues || [];
+    const errorMsg = issues.map((e) => e.message).join("; ");
+    throw ApiError.badRequest(`Please provide valid transaction details: ${errorMsg}`);
   }
 
   const transaction = await Transaction.findOneAndUpdate(
     { _id: req.params.id, userId: req.user.id },
-    buildTransactionData(req.body),
+    parseResult.data,
     {
       new: true,
       runValidators: true,
@@ -122,7 +189,6 @@ const deleteTransaction = asyncHandler(async (req, res) => {
   return res.status(200).json({
     success: true,
     message: "Transaction deleted successfully",
-    data: transaction,
   });
 });
 

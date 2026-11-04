@@ -1,49 +1,21 @@
-import os
-import json
-import joblib
-import numpy as np
+from app.preprocess import transform_features
+from app.model_loader import get_model, get_scaler, get_pca, get_metadata
 from app.schemas import SpendingFeatures, SegmentationResponse
-
-BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-MODELS_DIR = os.path.join(BASE_DIR, "models")
-
-MODEL_PATH = os.path.join(MODELS_DIR, "kmeans_model.joblib")
-SCALER_PATH = os.path.join(MODELS_DIR, "scaler.joblib")
-META_PATH = os.path.join(MODELS_DIR, "metadata.json")
-
-_model = None
-_scaler = None
-_metadata = None
-
-
-def load_artifacts():
-    global _model, _scaler, _metadata
-    if _model is None and os.path.exists(MODEL_PATH):
-        _model = joblib.load(MODEL_PATH)
-    if _scaler is None and os.path.exists(SCALER_PATH):
-        _scaler = joblib.load(SCALER_PATH)
-    if _metadata is None and os.path.exists(META_PATH):
-        with open(META_PATH, "r") as f:
-            _metadata = json.load(f)
-    return _model is not None and _scaler is not None
 
 
 def predict_segmentation(features: SpendingFeatures) -> SegmentationResponse:
-    if not load_artifacts():
+    model = get_model()
+    scaler = get_scaler()
+    pca = get_pca()
+    metadata = get_metadata() or {}
+
+    if model is None or scaler is None:
         raise RuntimeError("ML model or scaler artifacts are missing. Run train_segmentation.py first.")
 
-    raw_vector = np.array([[
-        features.monthly_income,
-        features.monthly_expense,
-        features.savings_rate,
-        features.expense_ratio,
-        features.discretionary_ratio,
-    ]])
+    scaled_vector = transform_features(features, scaler)
+    cluster_id = int(model.predict(scaled_vector)[0])
 
-    scaled_vector = _scaler.transform(raw_vector)
-    cluster_id = int(_model.predict(scaled_vector)[0])
-
-    cluster_info = _metadata.get("cluster_labels", {}).get(
+    cluster_info = metadata.get("cluster_labels", {}).get(
         str(cluster_id),
         {
             "name": f"Segment {cluster_id}",
@@ -51,6 +23,11 @@ def predict_segmentation(features: SpendingFeatures) -> SegmentationResponse:
             "recommendation": "Review your monthly income and expenses regularly to maintain financial balance.",
         }
     )
+
+    pca_coords = None
+    if pca is not None:
+        coords = pca.transform(scaled_vector)[0]
+        pca_coords = {"x": round(float(coords[0]), 3), "y": round(float(coords[1]), 3)}
 
     return SegmentationResponse(
         success=True,
@@ -65,5 +42,6 @@ def predict_segmentation(features: SpendingFeatures) -> SegmentationResponse:
             "expense_ratio": round(features.expense_ratio, 2),
             "discretionary_ratio": round(features.discretionary_ratio, 2),
         },
-        model_version=_metadata.get("model_version", "kmeans-v1.0"),
+        model_version=metadata.get("model_version", "kmeans-v2.0"),
+        pca_coordinates=pca_coords,
     )

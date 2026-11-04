@@ -47,7 +47,24 @@ test("computeUserSpendingFeatures handles zero income without division by zero",
 });
 
 test("requestMlSegmentation provides graceful fallback when Python service is offline", async () => {
-  // Test with dummy port where no server is running
+  // Test with dummy port where no server is running to guarantee offline fallback behavior
+  const features = {
+    monthly_income: 80000,
+    monthly_expense: 30000,
+    savings_rate: 62.5,
+    expense_ratio: 37.5,
+    discretionary_ratio: 0.18,
+  };
+
+  const result = await requestMlSegmentation(features, "http://127.0.0.1:59999");
+
+  assert.ok(result);
+  assert.equal(result.available, false);
+  assert.equal(result.cluster_name, "Disciplined Saver");
+  assert.match(result.recommendation, /resilience/i);
+});
+
+test("requestMlSegmentation returns valid segmentation payload structure", async () => {
   const features = {
     monthly_income: 80000,
     monthly_expense: 30000,
@@ -59,7 +76,7 @@ test("requestMlSegmentation provides graceful fallback when Python service is of
   const result = await requestMlSegmentation(features);
 
   assert.ok(result);
-  assert.equal(result.available, false);
-  assert.equal(result.cluster_name, "Disciplined Saver");
-  assert.match(result.recommendation, /resilience/i);
+  assert.equal(typeof result.available, "boolean");
+  assert.ok(result.cluster_name);
+  assert.ok(result.recommendation);
 });

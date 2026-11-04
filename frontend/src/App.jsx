@@ -7,6 +7,8 @@ import WhatIf from "./pages/WhatIf";
 import Copilot from "./pages/Copilot";
 import Upload from "./pages/Upload";
 import ClusterInsights from "./pages/ClusterInsights";
+import RiskAnomalies from "./pages/RiskAnomalies";
+import Transactions from "./pages/Transactions";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
 
@@ -47,6 +49,23 @@ function App() {
             element={
               <ProtectedRoute>
                 <ClusterInsights />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/risk"
+            element={
+              <ProtectedRoute>
+                <RiskAnomalies />
+              </ProtectedRoute>
+            }
+          />
+          <Route path="/risk-anomalies" element={<Navigate to="/risk" replace />} />
+          <Route
+            path="/transactions"
+            element={
+              <ProtectedRoute>
+                <Transactions />
               </ProtectedRoute>
             }
           />
