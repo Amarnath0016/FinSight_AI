@@ -773,4 +773,26 @@ export async function markAnomalyAsNormal(transactionId, feedback = "marked_norm
   return result;
 }
 
+// ----------------- Spending & Cash-Flow Forecast API -----------------
+
+export async function getSpendingForecast() {
+  const response = await fetch(`${API_BASE_URL}/api/ml/forecast`, {
+    headers: getAuthHeaders(),
+  });
+
+  if (response.status === 401) {
+    clearStoredToken();
+    window.location.href = "/login";
+    throw new Error("Session expired. Please log in again.");
+  }
+
+  const result = await response.json();
+  if (!response.ok) {
+    throw new Error(result.message || `Failed to fetch forecast: ${response.status}`);
+  }
+
+  return result;
+}
+
+
 

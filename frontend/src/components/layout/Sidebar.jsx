@@ -10,6 +10,7 @@ function Sidebar() {
     { path: "/copilot", icon: "✧", label: "AI Copilot" },
     { path: "/clusters", icon: "✦", label: "Cluster Insights" },
     { path: "/risk", icon: "🛡️", label: "Risk & Anomalies" },
+    { path: "/forecast", icon: "📈", label: "Cash-Flow Forecast" },
     { path: "/upload", icon: "⇪", label: "CSV Upload" },
   ];
 

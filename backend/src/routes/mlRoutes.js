@@ -6,6 +6,7 @@ const {
   getRiskModelDiagnostics,
   detectUserAnomalies,
   getUserAnomalies,
+  getUserForecast,
 } = require("../controllers/mlController");
 
 const router = express.Router();
@@ -19,5 +20,7 @@ router.get("/risk/model-info", getRiskModelDiagnostics);
 
 router.post("/anomalies", detectUserAnomalies);
 router.get("/anomalies", getUserAnomalies);
+
+router.get("/forecast", getUserForecast);
 
 module.exports = router;

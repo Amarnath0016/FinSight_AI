@@ -139,3 +139,43 @@ class RiskModelInfoResponse(BaseModel):
     evaluation_metrics: Dict[str, Any]
     feature_importance_ranking: List[Dict[str, Any]]
 
+
+# ============================================================================
+# Forecasting Schemas
+# ============================================================================
+
+class MonthlySpendingRecord(BaseModel):
+    month: str
+    expense: float = Field(..., ge=0)
+    income: Optional[float] = 0.0
+    net: Optional[float] = 0.0
+
+
+class ForecastRequest(BaseModel):
+    monthly_series: Optional[List[MonthlySpendingRecord]] = None
+    transactions: Optional[List[TransactionInputItem]] = None
+    forecast_horizon: Optional[int] = Field(default=3, ge=1, le=12)
+
+
+class MonthPrediction(BaseModel):
+    month: str
+    predicted_expense: float
+    lower_bound: float
+    upper_bound: float
+    confidence_level: float = 0.95
+
+
+class ForecastResponse(BaseModel):
+    success: bool = True
+    model_name: str
+    model_version: str = "forecast-v1.0"
+    historical_months_count: int
+    historical_series: List[Dict[str, Any]] = Field(default_factory=list)
+    forecast_horizon: int = 3
+    predictions: List[MonthPrediction]
+    metrics: Dict[str, float] = Field(default_factory=dict)
+    candidate_evaluations: Dict[str, Dict[str, float]] = Field(default_factory=dict)
+    is_low_confidence: bool = False
+    warning: Optional[str] = None
+
+

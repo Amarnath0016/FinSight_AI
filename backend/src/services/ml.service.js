@@ -414,6 +414,132 @@ async function requestAnomalyDetection(transactions = [], customUrl) {
   }
 }
 
+function getOffsetMonthStr(currentMonthStr, offset = 1) {
+  if (!currentMonthStr || !/^\d{4}-\d{2}$/.test(currentMonthStr)) {
+    const d = new Date();
+    d.setMonth(d.getMonth() + offset);
+    return d.toISOString().slice(0, 7);
+  }
+  const [y, m] = currentMonthStr.split("-").map(Number);
+  const totalMonths = y * 12 + (m - 1) + offset;
+  const targetYear = Math.floor(totalMonths / 12);
+  const targetMonth = (totalMonths % 12) + 1;
+  return `${targetYear}-${String(targetMonth).padStart(2, "0")}`;
+}
+
+async function requestSpendingForecast(monthlySeries = [], customUrl) {
+  const serviceUrl = customUrl || process.env.ML_SERVICE_URL || "http://127.0.0.1:8000";
+
+  try {
+    const data = await requestWithRetry(
+      `${serviceUrl}/forecast/predict`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-API-Key": ML_API_KEY,
+        },
+        body: JSON.stringify({
+          monthly_series: monthlySeries,
+          forecast_horizon: 3,
+        }),
+      },
+      2,
+      150
+    );
+
+    return {
+      available: true,
+      source: "python-ml",
+      ...data,
+    };
+  } catch (error) {
+    // Resilient Node.js fallback moving-average forecast when Python service is offline
+    const series = Array.isArray(monthlySeries) ? [...monthlySeries] : [];
+    const n = series.length;
+    const isLowConf = n < 6;
+
+    if (n === 0) {
+      const nowStr = new Date().toISOString().slice(0, 7);
+      const preds = [1, 2, 3].map((h) => ({
+        month: getOffsetMonthStr(nowStr, h),
+        predicted_expense: 0,
+        lower_bound: 0,
+        upper_bound: 0,
+        confidence_level: 0.95,
+      }));
+
+      return {
+        success: true,
+        available: false,
+        source: "heuristic-fallback",
+        model_name: "Zero Baseline (Node Fallback)",
+        model_version: "forecast-v1.0",
+        historical_months_count: 0,
+        historical_series: [],
+        forecast_horizon: 3,
+        predictions: preds,
+        metrics: { mae: 0, rmse: 0, mape: 0 },
+        candidate_evaluations: {},
+        is_low_confidence: true,
+        warning: "Python ML service offline and no transaction history available.",
+      };
+    }
+
+    const expenses = series.map((s) => Number(s.expense || 0) + Number(s.debt || 0));
+    const windowSize = Math.min(3, n);
+    const recent = expenses.slice(-windowSize);
+    const ma = recent.reduce((a, b) => a + b, 0) / windowSize;
+
+    const mean = expenses.reduce((a, b) => a + b, 0) / n;
+    const variance =
+      expenses.reduce((sum, val) => sum + Math.pow(val - mean, 2), 0) / Math.max(1, n);
+    const std = Math.sqrt(variance);
+    const se = Math.max(300, std > 0 ? std : ma * 0.08);
+
+    const lastMonth = series[n - 1].month || new Date().toISOString().slice(0, 7);
+    const predictions = [1, 2, 3].map((h) => {
+      const margin = Math.round(1.96 * se * Math.sqrt(h) * 100) / 100;
+      const pred = Math.round(ma * 100) / 100;
+      return {
+        month: getOffsetMonthStr(lastMonth, h),
+        predicted_expense: pred,
+        lower_bound: Math.max(0, Math.round((pred - margin) * 100) / 100),
+        upper_bound: Math.round((pred + margin) * 100) / 100,
+        confidence_level: 0.95,
+      };
+    });
+
+    return {
+      success: true,
+      available: false,
+      source: "heuristic-fallback",
+      model_name: "3-Month Moving Average (Node Fallback)",
+      model_version: "forecast-v1.0",
+      historical_months_count: n,
+      historical_series: series,
+      forecast_horizon: 3,
+      predictions,
+      metrics: {
+        mae: Math.round(se * 0.8 * 100) / 100,
+        rmse: Math.round(se * 100) / 100,
+        mape: mean > 0 ? Math.round((se / mean) * 100 * 100) / 100 : 0,
+      },
+      candidate_evaluations: {
+        "3-Month Moving Average": {
+          mae: Math.round(se * 0.8 * 100) / 100,
+          rmse: Math.round(se * 100) / 100,
+          mape: mean > 0 ? Math.round((se / mean) * 100 * 100) / 100 : 0,
+        },
+      },
+      is_low_confidence: isLowConf,
+      warning: isLowConf
+        ? `Python ML service offline. Spending history is limited (${n} months); confidence is low.`
+        : "Python ML microservice offline. Serving resilient moving-average forecast.",
+    };
+  }
+}
+
 module.exports = {
   DISCRETIONARY_CATEGORIES,
   computeUserSpendingFeatures,
@@ -422,4 +548,5 @@ module.exports = {
   requestRiskClassification,
   requestRiskModelInfo,
   requestAnomalyDetection,
+  requestSpendingForecast,
 };

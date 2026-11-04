@@ -15,6 +15,8 @@ from app.schemas import (
     RiskModelInfoResponse,
     AnomalyDetectRequest,
     AnomalyDetectResponse,
+    ForecastRequest,
+    ForecastResponse,
 )
 from app.model_loader import (
     load_artifacts,
@@ -26,6 +28,7 @@ from app.model_loader import (
 from app.segmentation import predict_segmentation
 from app.risk_classifier import predict_risk
 from app.anomaly_detection import run_anomaly_detection
+from app.forecasting import predict_spending_forecast
 
 API_KEY_NAME = "X-API-Key"
 api_key_header = APIKeyHeader(name=API_KEY_NAME, auto_error=False)
@@ -172,4 +175,31 @@ def detect_transaction_anomalies(request: AnomalyDetectRequest, _key: str = Secu
         return run_anomaly_detection(tx_dicts, contamination=request.contamination)
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
+
+
+# ============================================================================
+# Spending & Cash-Flow Forecasting Endpoints
+# ============================================================================
+
+@app.post("/forecast/predict", response_model=ForecastResponse)
+def get_spending_forecast(request: ForecastRequest, _key: str = Security(verify_api_key)):
+    try:
+        monthly_dicts = (
+            [m.model_dump() for m in request.monthly_series]
+            if request.monthly_series is not None
+            else None
+        )
+        tx_dicts = (
+            [tx.model_dump() for tx in request.transactions]
+            if request.transactions is not None
+            else None
+        )
+        return predict_spending_forecast(
+            transactions=tx_dicts,
+            monthly_series=monthly_dicts,
+            forecast_horizon=request.forecast_horizon or 3,
+        )
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
 

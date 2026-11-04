@@ -7,6 +7,7 @@ const {
   requestRiskClassification,
   requestRiskModelInfo,
   requestAnomalyDetection,
+  requestSpendingForecast,
 } = require("../services/ml.service");
 
 /**
@@ -258,6 +259,35 @@ const getUserAnomalies = asyncHandler(async (req, res) => {
   });
 });
 
+/**
+ * @route   GET /api/ml/forecast
+ * @desc    Build monthly series from DB, call forecasting engine, store in ModelResult
+ * @access  Private (JWT protected)
+ */
+const getUserForecast = asyncHandler(async (req, res) => {
+  const userId = req.user.id;
+  const transactions = await Transaction.find({ userId }).sort({ date: 1 }).lean();
+
+  const features = computeFinancialFeatures(transactions);
+  const monthlySeries = features.monthlyBreakdown || [];
+
+  const forecastResult = await requestSpendingForecast(monthlySeries);
+
+  const storedResult = await ModelResult.create({
+    userId,
+    type: "spending_forecast",
+    output: forecastResult,
+    modelVersion: forecastResult.model_version || "forecast-v1.0",
+  });
+
+  return res.status(200).json({
+    success: true,
+    data: storedResult.output,
+    modelVersion: storedResult.modelVersion,
+    createdAt: storedResult.createdAt,
+  });
+});
+
 module.exports = {
   classifyUserRisk,
   getLatestUserRisk,
@@ -265,4 +295,5 @@ module.exports = {
   extractRiskFeaturesFromTransactions,
   detectUserAnomalies,
   getUserAnomalies,
+  getUserForecast,
 };

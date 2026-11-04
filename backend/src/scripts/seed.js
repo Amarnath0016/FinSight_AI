@@ -16,7 +16,83 @@ const DEMO_USER = {
 };
 
 const sampleTransactions = [
-  // Month 1
+  // Month 1: July 2025
+  { title: "Monthly Salary", amount: 62000, type: "income", category: "Salary", merchant: "TechCorp Global", date: "2025-07-01" },
+  { title: "Apartment Rent", amount: 17000, type: "expense", category: "Housing", merchant: "Urban Living Real Estate", date: "2025-07-02" },
+  { title: "Supermarket Groceries", amount: 4200, type: "expense", category: "Food", merchant: "Whole Foods Market", date: "2025-07-05" },
+  { title: "Electricity & Water Bill", amount: 2100, type: "expense", category: "Utilities", merchant: "State Power Corp", date: "2025-07-08" },
+  { title: "Car Loan EMI", amount: 8500, type: "debt", category: "Loans", merchant: "HDFC Auto Finance", date: "2025-07-10" },
+  { title: "Weekend Dining", amount: 1800, type: "expense", category: "Food", merchant: "The Olive Bistro", date: "2025-07-18" },
+
+  // Month 2: August 2025
+  { title: "Monthly Salary", amount: 62000, type: "income", category: "Salary", merchant: "TechCorp Global", date: "2025-08-01" },
+  { title: "Apartment Rent", amount: 17000, type: "expense", category: "Housing", merchant: "Urban Living Real Estate", date: "2025-08-02" },
+  { title: "Weekly Groceries", amount: 4600, type: "expense", category: "Food", merchant: "Nature's Basket", date: "2025-08-06" },
+  { title: "Car Loan EMI", amount: 8500, type: "debt", category: "Loans", merchant: "HDFC Auto Finance", date: "2025-08-10" },
+  { title: "Mobile & Fiber Bill", amount: 1599, type: "expense", category: "Utilities", merchant: "Airtel Broadband", date: "2025-08-14" },
+  { title: "Online Books", amount: 1200, type: "expense", category: "Education", merchant: "Amazon India", date: "2025-08-22" },
+
+  // Month 3: September 2025
+  { title: "Monthly Salary", amount: 62000, type: "income", category: "Salary", merchant: "TechCorp Global", date: "2025-09-01" },
+  { title: "Freelance Consulting", amount: 12000, type: "income", category: "Freelance", merchant: "Nexus Digital Agency", date: "2025-09-05" },
+  { title: "Apartment Rent", amount: 17000, type: "expense", category: "Housing", merchant: "Urban Living Real Estate", date: "2025-09-02" },
+  { title: "Groceries & Supplies", amount: 4500, type: "expense", category: "Food", merchant: "Whole Foods Market", date: "2025-09-08" },
+  { title: "Car Loan EMI", amount: 8500, type: "debt", category: "Loans", merchant: "HDFC Auto Finance", date: "2025-09-10" },
+  { title: "Fuel & Metro Pass", amount: 3200, type: "expense", category: "Transportation", merchant: "Shell Service Station", date: "2025-09-16" },
+
+  // Month 4: October 2025 (Diwali / Festive Shopping)
+  { title: "Monthly Salary", amount: 62000, type: "income", category: "Salary", merchant: "TechCorp Global", date: "2025-10-01" },
+  { title: "Festive Bonus", amount: 15000, type: "income", category: "Bonus", merchant: "TechCorp Global", date: "2025-10-12" },
+  { title: "Apartment Rent", amount: 17000, type: "expense", category: "Housing", merchant: "Urban Living Real Estate", date: "2025-10-02" },
+  { title: "Festive Gifts & Sweets", amount: 7500, type: "expense", category: "Shopping", merchant: "Amazon India", date: "2025-10-15" },
+  { title: "Car Loan EMI", amount: 8500, type: "debt", category: "Loans", merchant: "HDFC Auto Finance", date: "2025-10-10" },
+  { title: "Dinner Outing", amount: 3400, type: "expense", category: "Entertainment", merchant: "Barbeque Nation", date: "2025-10-24" },
+
+  // Month 5: November 2025
+  { title: "Monthly Salary", amount: 65000, type: "income", category: "Salary", merchant: "TechCorp Global", date: "2025-11-01" },
+  { title: "Apartment Rent", amount: 18000, type: "expense", category: "Housing", merchant: "Urban Living Real Estate", date: "2025-11-02" },
+  { title: "Weekly Groceries", amount: 4800, type: "expense", category: "Food", merchant: "Whole Foods Market", date: "2025-11-06" },
+  { title: "Car Loan EMI", amount: 8500, type: "debt", category: "Loans", merchant: "HDFC Auto Finance", date: "2025-11-10" },
+  { title: "Winter Apparel", amount: 4200, type: "expense", category: "Shopping", merchant: "Myntra", date: "2025-11-18" },
+  { title: "Streaming & Utilities", amount: 2400, type: "expense", category: "Utilities", merchant: "Airtel & Netflix", date: "2025-11-25" },
+
+  // Month 6: December 2025 (Year-End)
+  { title: "Monthly Salary", amount: 65000, type: "income", category: "Salary", merchant: "TechCorp Global", date: "2025-12-01" },
+  { title: "Apartment Rent", amount: 18000, type: "expense", category: "Housing", merchant: "Urban Living Real Estate", date: "2025-12-02" },
+  { title: "Year-End Getaway", amount: 6200, type: "expense", category: "Travel", merchant: "MakeMyTrip", date: "2025-12-20" },
+  { title: "Car Loan EMI", amount: 8500, type: "debt", category: "Loans", merchant: "HDFC Auto Finance", date: "2025-12-10" },
+  { title: "Groceries", amount: 4900, type: "expense", category: "Food", merchant: "Nature's Basket", date: "2025-12-08" },
+
+  // Month 7: January 2026
+  { title: "Monthly Salary", amount: 65000, type: "income", category: "Salary", merchant: "TechCorp Global", date: "2026-01-01" },
+  { title: "Apartment Rent", amount: 18000, type: "expense", category: "Housing", merchant: "Urban Living Real Estate", date: "2026-01-02" },
+  { title: "Annual Gym Membership", amount: 4000, type: "expense", category: "Healthcare", merchant: "Cult Fitness", date: "2026-01-07" },
+  { title: "Car Loan EMI", amount: 8500, type: "debt", category: "Loans", merchant: "HDFC Auto Finance", date: "2026-01-10" },
+  { title: "Groceries Restock", amount: 4700, type: "expense", category: "Food", merchant: "Whole Foods Market", date: "2026-01-12" },
+
+  // Month 8: February 2026
+  { title: "Monthly Salary", amount: 65000, type: "income", category: "Salary", merchant: "TechCorp Global", date: "2026-02-01" },
+  { title: "Apartment Rent", amount: 18000, type: "expense", category: "Housing", merchant: "Urban Living Real Estate", date: "2026-02-02" },
+  { title: "Weekly Groceries", amount: 4500, type: "expense", category: "Food", merchant: "Nature's Basket", date: "2026-02-08" },
+  { title: "Car Loan EMI", amount: 8500, type: "debt", category: "Loans", merchant: "HDFC Auto Finance", date: "2026-02-10" },
+  { title: "Electricity & Gas", amount: 2200, type: "expense", category: "Utilities", merchant: "State Power Corp", date: "2026-02-15" },
+
+  // Month 9: March 2026 (Tax Planning & Performance Bonus)
+  { title: "Monthly Salary", amount: 65000, type: "income", category: "Salary", merchant: "TechCorp Global", date: "2026-03-01" },
+  { title: "Annual Bonus", amount: 20000, type: "income", category: "Bonus", merchant: "TechCorp Global", date: "2026-03-15" },
+  { title: "Apartment Rent", amount: 18000, type: "expense", category: "Housing", merchant: "Urban Living Real Estate", date: "2026-03-02" },
+  { title: "Tax Software & Advisory", amount: 2500, type: "expense", category: "Education", merchant: "ClearTax India", date: "2026-03-18" },
+  { title: "Car Loan EMI", amount: 8500, type: "debt", category: "Loans", merchant: "HDFC Auto Finance", date: "2026-03-10" },
+  { title: "Groceries", amount: 4800, type: "expense", category: "Food", merchant: "Whole Foods Market", date: "2026-03-07" },
+
+  // Month 10: April 2026
+  { title: "Monthly Salary", amount: 65000, type: "income", category: "Salary", merchant: "TechCorp Global", date: "2026-04-01" },
+  { title: "Apartment Rent", amount: 18000, type: "expense", category: "Housing", merchant: "Urban Living Real Estate", date: "2026-04-02" },
+  { title: "Groceries & Vegetables", amount: 4600, type: "expense", category: "Food", merchant: "Nature's Basket", date: "2026-04-06" },
+  { title: "Car Loan EMI", amount: 8500, type: "debt", category: "Loans", merchant: "HDFC Auto Finance", date: "2026-04-10" },
+  { title: "Car Maintenance", amount: 3200, type: "expense", category: "Transportation", merchant: "Shell Service Station", date: "2026-04-20" },
+
+  // Month 11: May 2026
   { title: "Monthly Salary", amount: 65000, type: "income", category: "Salary", merchant: "TechCorp Global", date: "2026-05-01" },
   { title: "Apartment Rent", amount: 18000, type: "expense", category: "Housing", merchant: "Urban Living Real Estate", date: "2026-05-02" },
   { title: "Supermarket Groceries", amount: 4500, type: "expense", category: "Food", merchant: "Whole Foods Market", date: "2026-05-05" },
@@ -27,7 +103,7 @@ const sampleTransactions = [
   { title: "Dinner with Friends", amount: 2400, type: "expense", category: "Entertainment", merchant: "The Olive Bistro", date: "2026-05-18" },
   { title: "Metro Pass", amount: 1500, type: "expense", category: "Transportation", merchant: "Metro Rail Transit", date: "2026-05-20" },
 
-  // Month 2
+  // Month 12: June 2026
   { title: "Monthly Salary", amount: 65000, type: "income", category: "Salary", merchant: "TechCorp Global", date: "2026-06-01" },
   { title: "Apartment Rent", amount: 18000, type: "expense", category: "Housing", merchant: "Urban Living Real Estate", date: "2026-06-02" },
   { title: "Weekly Groceries", amount: 5200, type: "expense", category: "Food", merchant: "Nature's Basket", date: "2026-06-06" },
@@ -36,7 +112,7 @@ const sampleTransactions = [
   { title: "Online Technical Course", amount: 3500, type: "expense", category: "Education", merchant: "Coursera", date: "2026-06-14" },
   { title: "Health Checkup & Meds", amount: 2100, type: "expense", category: "Healthcare", merchant: "Apollo Pharmacy", date: "2026-06-22" },
 
-  // Month 3
+  // Month 13: July 2026
   { title: "Monthly Salary", amount: 65000, type: "income", category: "Salary", merchant: "TechCorp Global", date: "2026-07-01" },
   { title: "Apartment Rent", amount: 18000, type: "expense", category: "Housing", merchant: "Urban Living Real Estate", date: "2026-07-02" },
   { title: "Consulting Project", amount: 15000, type: "income", category: "Freelance", merchant: "Nexus Digital Agency", date: "2026-07-08" },
@@ -45,7 +121,7 @@ const sampleTransactions = [
   { title: "Car Service & Fuel", amount: 4200, type: "expense", category: "Transportation", merchant: "Shell Service Station", date: "2026-07-16" },
   { title: "Streaming Subscriptions", amount: 899, type: "expense", category: "Entertainment", merchant: "Netflix & Spotify", date: "2026-07-20" },
 
-  // Month 4
+  // Month 14: August 2026
   { title: "Monthly Salary", amount: 65000, type: "income", category: "Salary", merchant: "TechCorp Global", date: "2026-08-01" },
   { title: "Apartment Rent", amount: 18000, type: "expense", category: "Housing", merchant: "Urban Living Real Estate", date: "2026-08-02" },
   { title: "Organic Market", amount: 5100, type: "expense", category: "Food", merchant: "Nature's Basket", date: "2026-08-07" },
@@ -54,7 +130,7 @@ const sampleTransactions = [
   { title: "Books & Stationeries", amount: 1200, type: "expense", category: "Education", merchant: "Crossword Bookstore", date: "2026-08-19" },
   { title: "Gym Membership", amount: 2000, type: "expense", category: "Healthcare", merchant: "Cult Fitness", date: "2026-08-25" },
 
-  // Month 5
+  // Month 15: September 2026
   { title: "Monthly Salary", amount: 65000, type: "income", category: "Salary", merchant: "TechCorp Global", date: "2026-09-01" },
   { title: "Apartment Rent", amount: 18000, type: "expense", category: "Housing", merchant: "Urban Living Real Estate", date: "2026-09-02" },
   { title: "Freelance Web Development", amount: 20000, type: "income", category: "Freelance", merchant: "Apex Solutions", date: "2026-09-05" },
@@ -63,7 +139,7 @@ const sampleTransactions = [
   { title: "Concert Tickets", amount: 3200, type: "expense", category: "Entertainment", merchant: "BookMyShow", date: "2026-09-17" },
   { title: "Metro Commute Pass", amount: 1500, type: "expense", category: "Transportation", merchant: "Metro Rail Transit", date: "2026-09-22" },
 
-  // Month 6 (Recent)
+  // Month 16: October 2026 (Recent)
   { title: "Monthly Salary", amount: 65000, type: "income", category: "Salary", merchant: "TechCorp Global", date: "2026-10-01" },
   { title: "Apartment Rent", amount: 18000, type: "expense", category: "Housing", merchant: "Urban Living Real Estate", date: "2026-10-02" },
   { title: "Vegetables & Groceries", amount: 4900, type: "expense", category: "Food", merchant: "Whole Foods Market", date: "2026-10-05" },

@@ -8,7 +8,7 @@
     "build": "vite build",
     "lint": "eslint .",
     "preview": "vite preview",
-    "test": "node --test src/utils/financialAnalytics.test.mjs src/utils/financialHealth.test.mjs"
+    "test": "node --test src/utils/financialAnalytics.test.mjs src/utils/financialHealth.test.mjs src/utils/forecastUtils.test.mjs"
   },
   "dependencies": {
     "react": "^19.3.1",
