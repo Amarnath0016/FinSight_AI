@@ -156,7 +156,7 @@ const updateTransaction = asyncHandler(async (req, res) => {
     { _id: req.params.id, userId: req.user.id },
     parseResult.data,
     {
-      new: true,
+      returnDocument: "after",
       runValidators: true,
     }
   );
@@ -210,7 +210,7 @@ const updateAnomalyFeedback = asyncHandler(async (req, res) => {
       },
     },
     {
-      new: true,
+      returnDocument: "after",
       runValidators: true,
     }
   );

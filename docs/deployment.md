@@ -166,23 +166,66 @@ For deploying to an AWS EC2, DigitalOcean Droplet, or self-hosted Linux VPS:
    git clone https://github.com/amarnath-yadav/FinSight_AI.git
    cd FinSight_AI
    ```
-2. Create production `.env` file in root directory with production secrets.
-3. Build and launch all 4 services:
+2. Create production `.env` file in root directory with production secrets:
+   ```env
+   NODE_ENV=production
+   PORT=5001
+   FRONTEND_PORT=80
+   ML_PORT=8000
+   MONGO_PORT=27017
+   MONGODB_URI=mongodb://mongo:27017/finsight
+   CLIENT_URL=http://localhost:80,http://localhost:5173
+   JWT_SECRET=your_32_character_long_production_jwt_secret_key!
+   JWT_REFRESH_SECRET=your_32_character_long_refresh_token_secret!
+   ML_API_KEY=your_secure_ml_service_shared_api_key_2026!
+   ```
+3. Build and launch all 4 services in detached mode:
    ```bash
    docker compose up -d --build
    ```
-4. Verify service statuses:
+4. Verify service statuses and health checks:
    ```bash
    docker compose ps
    ```
-5. View logs in real time:
+   All containers will transition to `(healthy)` following startup:
+   - `finsight-mongo` (healthy via `mongosh db.adminCommand('ping')`)
+   - `finsight-ml-service` (healthy via `curl http://localhost:8000/health`)
+   - `finsight-backend` (healthy via `wget http://localhost:5001/api/health`)
+   - `finsight-frontend` (healthy via `wget http://localhost:80/`)
+5. View container logs in real time:
    ```bash
-   docker compose logs -f
+   docker compose logs -f backend ml-service
    ```
 
 ---
 
-## 4. Post-Deployment Verification Checklist
+## 4. Container Health Checks & Diagnostic Matrix
+
+FinSight AI uses automated container health checks across all four microservices. Docker Compose startup order enforces `condition: service_healthy` so `backend` will not accept traffic until `mongo` and `ml-service` are fully initialized, and `frontend` waits until `backend` is healthy.
+
+| Service | Container Name | Health Probe Command | Probe Frequency | Success Criteria |
+|---|---|---|---|---|
+| **MongoDB** | `finsight-mongo` | `mongosh --eval "db.adminCommand('ping')"` | 10s (timeout 5s, 5 retries) | `ok: 1` database ping reply |
+| **ML Microservice** | `finsight-ml-service` | `curl -f http://localhost:8000/health` | 15s (timeout 5s, 3 retries) | HTTP 200 with `models_loaded: true` |
+| **Backend API** | `finsight-backend` | `wget --no-verbose --tries=1 --spider http://localhost:5001/api/health` | 15s (timeout 5s, 3 retries) | HTTP 200 with `database.connected: true` |
+| **Frontend** | `finsight-frontend` | `wget --no-verbose --tries=1 --spider http://localhost:80/` | 15s (timeout 5s, 3 retries) | HTTP 200 serving React SPA bundle |
+
+### Inspecting Container Health Details
+
+```bash
+# View summary table with health status
+docker compose ps
+
+# Inspect detailed health check logs for a specific container
+docker inspect --format='{{json .State.Health}}' finsight-backend | jq .
+docker inspect --format='{{json .State.Health}}' finsight-ml-service | jq .
+docker inspect --format='{{json .State.Health}}' finsight-mongo | jq .
+docker inspect --format='{{json .State.Health}}' finsight-frontend | jq .
+```
+
+---
+
+## 5. Post-Deployment Verification Checklist
 
 Execute these checks immediately following any production release:
 

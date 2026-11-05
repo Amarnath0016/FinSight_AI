@@ -499,3 +499,127 @@ test("GET /api/analytics/budget-pacing - Computes daily burn rate and pacing", a
   assert.equal(res.body.success, true);
   assert.ok(Array.isArray(res.body.categoryBudgets));
 });
+
+test("GET /api/analytics/monthly - Returns monthly aggregate cash flows", async () => {
+  const res = await request(app)
+    .get("/api/analytics/monthly")
+    .set("Authorization", `Bearer ${userAToken}`);
+
+  assert.equal(res.status, 200);
+  assert.equal(res.body.success, true);
+  assert.ok(Array.isArray(res.body.data));
+});
+
+test("GET /api/analytics/categories - Returns spending categorized distribution", async () => {
+  const res = await request(app)
+    .get("/api/analytics/categories")
+    .set("Authorization", `Bearer ${userAToken}`);
+
+  assert.equal(res.status, 200);
+  assert.equal(res.body.success, true);
+  assert.ok(Array.isArray(res.body.data));
+});
+
+test("GET /api/analytics/top-merchants - Returns ranked merchant spending", async () => {
+  const res = await request(app)
+    .get("/api/analytics/top-merchants?limit=5")
+    .set("Authorization", `Bearer ${userAToken}`);
+
+  assert.equal(res.status, 200);
+  assert.equal(res.body.success, true);
+  assert.ok(Array.isArray(res.body.data));
+});
+
+// ----------------- Budgets User Isolation -----------------
+
+let budgetBId = "";
+
+test("POST /api/budgets - User B creates a private budget", async () => {
+  const res = await request(app)
+    .post("/api/budgets")
+    .set("Authorization", `Bearer ${userBToken}`)
+    .send({
+      category: "Entertainment",
+      monthlyLimit: 8000,
+    });
+
+  assert.equal(res.status, 200);
+  assert.equal(res.body.success, true);
+  assert.ok(res.body.budget._id);
+  budgetBId = res.body.budget._id;
+});
+
+test("USER ISOLATION: User A cannot see User B's budget in list", async () => {
+  const res = await request(app)
+    .get("/api/budgets")
+    .set("Authorization", `Bearer ${userAToken}`);
+
+  assert.equal(res.status, 200);
+  const budgets = res.body.budgets || [];
+  const foundUserBBudget = budgets.some((b) => String(b._id) === String(budgetBId));
+  assert.equal(foundUserBBudget, false);
+});
+
+test("USER ISOLATION: User A cannot delete User B's budget (returns 404)", async () => {
+  const res = await request(app)
+    .delete(`/api/budgets/${budgetBId}`)
+    .set("Authorization", `Bearer ${userAToken}`);
+
+  assert.equal(res.status, 404);
+});
+
+test("DELETE /api/budgets/:id - User B deletes their own budget", async () => {
+  const res = await request(app)
+    .delete(`/api/budgets/${budgetBId}`)
+    .set("Authorization", `Bearer ${userBToken}`);
+
+  assert.equal(res.status, 200);
+  assert.equal(res.body.success, true);
+});
+
+// ----------------- Scenarios User Isolation -----------------
+
+let scenarioBId = "";
+
+test("POST /api/scenarios - User B creates a private scenario", async () => {
+  const res = await request(app)
+    .post("/api/scenarios")
+    .set("Authorization", `Bearer ${userBToken}`)
+    .send({
+      name: "User B Early Retirement",
+      adjustments: { incomePercentChange: 20 },
+    });
+
+  assert.equal(res.status, 201);
+  assert.equal(res.body.success, true);
+  assert.ok(res.body.scenario._id);
+  scenarioBId = res.body.scenario._id;
+});
+
+test("USER ISOLATION: User A cannot see User B's scenario in list", async () => {
+  const res = await request(app)
+    .get("/api/scenarios")
+    .set("Authorization", `Bearer ${userAToken}`);
+
+  assert.equal(res.status, 200);
+  const scenarios = res.body.scenarios || [];
+  const foundUserBScenario = scenarios.some((s) => String(s._id) === String(scenarioBId));
+  assert.equal(foundUserBScenario, false);
+});
+
+test("USER ISOLATION: User A cannot delete User B's scenario (returns 404)", async () => {
+  const res = await request(app)
+    .delete(`/api/scenarios/${scenarioBId}`)
+    .set("Authorization", `Bearer ${userAToken}`);
+
+  assert.equal(res.status, 404);
+});
+
+test("DELETE /api/scenarios/:id - User B deletes their own scenario", async () => {
+  const res = await request(app)
+    .delete(`/api/scenarios/${scenarioBId}`)
+    .set("Authorization", `Bearer ${userBToken}`);
+
+  assert.equal(res.status, 200);
+  assert.equal(res.body.success, true);
+});

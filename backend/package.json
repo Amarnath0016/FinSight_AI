@@ -7,7 +7,7 @@
     "start": "node src/server.js",
     "dev": "nodemon src/server.js",
     "test": "node --test",
-    "test:coverage": "node --test --experimental-test-coverage",
+    "test:coverage": "node --test --experimental-test-coverage --test-coverage-lines=75 tests/apiIntegration.test.mjs tests/simulation.test.mjs tests/auth.test.mjs tests/transactionValidation.test.mjs tests/securityAndHardening.test.mjs tests/anomalyDetection.test.mjs tests/forecasting.test.mjs tests/openapi.test.mjs",
     "test:api": "node --test tests/apiIntegration.test.mjs",
     "lint": "node -e \"const fs = require('fs'); const { execSync } = require('child_process'); function walk(dir) { for (const f of fs.readdirSync(dir, { withFileTypes: true })) { const p = dir + '/' + f.name; if (f.isDirectory() && f.name !== 'node_modules') walk(p); else if (f.name.endsWith('.js') || f.name.endsWith('.mjs')) execSync('node --check ' + p, { stdio: 'inherit' }); } } walk('./src'); walk('./tests'); console.log('✓ Backend syntax verification passed (0 syntax errors)');\"",
     "seed": "node src/scripts/seed.js"

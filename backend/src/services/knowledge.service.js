@@ -489,7 +489,7 @@ async function seedKnowledgeBase() {
         await KnowledgeChunk.findOneAndUpdate(
           { topic: chunk.topic },
           { $set: chunk },
-          { upsert: true, new: true }
+          { upsert: true, returnDocument: "after" }
         );
       }
     }

@@ -1,5 +1,5 @@
 const ML_SERVICE_URL = process.env.ML_SERVICE_URL || "http://127.0.0.1:8000";
-const ML_API_KEY = process.env.ML_API_KEY || "finsight-ml-secret-key-2026";
+const ML_API_KEY = process.env.ML_API_KEY || process.env.ML_SERVICE_API_KEY || "";
 
 const DISCRETIONARY_CATEGORIES = new Set([
   "entertainment",

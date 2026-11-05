@@ -56,8 +56,14 @@ app.get("/", (req, res) => {
 
 // Swagger UI OpenAPI Documentation
 try {
-  const openapiPath = path.join(__dirname, "../../docs/openapi.yaml");
-  if (fs.existsSync(openapiPath)) {
+  const candidates = [
+    path.join(__dirname, "../../docs/openapi.yaml"),
+    path.join(__dirname, "../docs/openapi.yaml"),
+    path.join(__dirname, "./docs/openapi.yaml"),
+    "/app/docs/openapi.yaml",
+  ];
+  const openapiPath = candidates.find((p) => fs.existsSync(p));
+  if (openapiPath) {
     const openapiYaml = fs.readFileSync(openapiPath, "utf8");
     const openapiDoc = YAML.parse(openapiYaml);
     app.use("/api/docs", swaggerUi.serve, swaggerUi.setup(openapiDoc));

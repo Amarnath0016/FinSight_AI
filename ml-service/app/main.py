@@ -33,7 +33,14 @@ from app.forecasting import predict_spending_forecast
 API_KEY_NAME = "X-API-Key"
 api_key_header = APIKeyHeader(name=API_KEY_NAME, auto_error=False)
 
-ML_API_KEY = os.getenv("ML_API_KEY", "finsight-ml-secret-key-2026")
+ENVIRONMENT = os.getenv("ENVIRONMENT", os.getenv("NODE_ENV", "development")).lower()
+ML_API_KEY = os.getenv("ML_API_KEY", "").strip()
+
+if ENVIRONMENT == "production" and not ML_API_KEY:
+    raise RuntimeError("[FinSight ML Security] ML_API_KEY must be configured in production environment.")
+
+if not ML_API_KEY and ENVIRONMENT != "production":
+    ML_API_KEY = "finsight-dev-test-key"
 
 
 async def verify_api_key(header_key: str = Security(api_key_header)):

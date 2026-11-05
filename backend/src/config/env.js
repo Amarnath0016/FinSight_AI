@@ -35,6 +35,26 @@ function validateEnv(envSource = process.env) {
     errors.push("CLIENT_URL is required to restrict CORS access to authorized origins.");
   }
 
+  const isProduction = (envSource.NODE_ENV || "development") === "production";
+
+  // 4. Validate JWT_REFRESH_SECRET (Required in production with min 32 chars)
+  const JWT_REFRESH_SECRET = envSource.JWT_REFRESH_SECRET ? String(envSource.JWT_REFRESH_SECRET).trim() : "";
+  if (isProduction && !JWT_REFRESH_SECRET) {
+    errors.push("JWT_REFRESH_SECRET is required in production environment (minimum 32 characters).");
+  } else if (JWT_REFRESH_SECRET && JWT_REFRESH_SECRET.length < 32) {
+    errors.push(`JWT_REFRESH_SECRET must be at least 32 characters long for production security (currently ${JWT_REFRESH_SECRET.length} characters).`);
+  }
+
+  // 5. Validate ML_API_KEY (Required in production)
+  const ML_API_KEY = envSource.ML_API_KEY
+    ? String(envSource.ML_API_KEY).trim()
+    : envSource.ML_SERVICE_API_KEY
+    ? String(envSource.ML_SERVICE_API_KEY).trim()
+    : "";
+  if (isProduction && !ML_API_KEY) {
+    errors.push("ML_API_KEY is required in production environment for secure ML microservice communication.");
+  }
+
   if (errors.length > 0) {
     throw new Error(`[FinSight Security] Environment configuration failed:\n- ${errors.join("\n- ")}`);
   }
@@ -44,11 +64,10 @@ function validateEnv(envSource = process.env) {
     PORT: Number(envSource.PORT) || 5001,
     MONGODB_URI,
     JWT_SECRET,
-    JWT_REFRESH_SECRET: envSource.JWT_REFRESH_SECRET
-      ? String(envSource.JWT_REFRESH_SECRET).trim()
-      : `${JWT_SECRET}_refresh_token_fallback_salt_32c`,
+    JWT_REFRESH_SECRET: JWT_REFRESH_SECRET || `${JWT_SECRET}_refresh_token_fallback_salt_32c`,
     CLIENT_URL,
     ML_SERVICE_URL: envSource.ML_SERVICE_URL || "http://127.0.0.1:8000",
+    ML_API_KEY,
     LLM_API_KEY: envSource.LLM_API_KEY || "",
   };
 }

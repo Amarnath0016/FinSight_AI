@@ -6,6 +6,7 @@ import {
   getMe,
   getStoredToken,
   clearStoredToken,
+  setAuthFailureHandler,
 } from "../services/api";
 
 export function AuthProvider({ children }) {
@@ -19,6 +20,14 @@ export function AuthProvider({ children }) {
   });
   const [token, setToken] = useState(() => getStoredToken());
   const [authLoading, setAuthLoading] = useState(true);
+
+  // Wire automatic logout on refresh token failure
+  useEffect(() => {
+    setAuthFailureHandler(() => {
+      setUser(null);
+      setToken(null);
+    });
+  }, []);
 
   // Validate session with backend on initial app load
   useEffect(() => {

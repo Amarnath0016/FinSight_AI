@@ -1,6 +1,7 @@
 import pytest
+import numpy as np
 from fastapi.testclient import TestClient
-from app.main import app
+from app.main import app, ML_API_KEY
 from app.forecasting import (
     aggregate_monthly_spending,
     run_backtest_evaluation,
@@ -10,10 +11,11 @@ from app.forecasting import (
     BaselineSeasonalNaive,
     LagLinearRegression,
     HoltWintersModel,
+    HAS_STATSMODELS,
 )
 
 client = TestClient(app)
-API_KEY = "finsight-ml-secret-key-2026"
+AUTH_HEADERS = {"X-API-Key": ML_API_KEY}
 
 
 def sample_16_months():
@@ -158,7 +160,7 @@ def test_forecast_predict_endpoint_success():
     }
     response = client.post(
         "/forecast/predict",
-        headers={"X-API-Key": API_KEY},
+        headers=AUTH_HEADERS,
         json=payload,
     )
     assert response.status_code == 200
@@ -168,3 +170,45 @@ def test_forecast_predict_endpoint_success():
     assert len(data["predictions"]) == 3
     assert "metrics" in data
     assert "candidate_evaluations" in data
+
+
+def test_holt_winters_available_when_12_or_more_months_data():
+    """
+    Fails if statsmodels is unavailable or not evaluated when >= 12 months data is provided.
+    """
+    assert HAS_STATSMODELS is True, "Statsmodels must be installed and importable in ml-service"
+
+    series_12 = sample_16_months()[:12]
+    best_model, metrics, warning = run_backtest_evaluation(series_12)
+    assert "Holt-Winters (Statsmodels)" in metrics, (
+        "Holt-Winters candidate must be evaluated when series length >= 12 months"
+    )
+    hw_metric = metrics["Holt-Winters (Statsmodels)"]
+    assert "mae" in hw_metric and hw_metric["mae"] >= 0
+    assert "rmse" in hw_metric and hw_metric["rmse"] >= 0
+
+    # Also directly verify the fitted estimator with 12 months data
+    y12 = np.array([x["expense"] for x in series_12], dtype=float)
+    hw = HoltWintersModel().fit(y12)
+    preds = hw.predict(steps=3)
+    assert len(preds) == 3
+    assert all(p > 0 for p in preds)
+
+
+def test_forecasting_logging(caplog):
+    """
+    Verifies that forecasting.py logs the winning model and Holt-Winters inclusion/skip status.
+    """
+    import logging
+
+    with caplog.at_level(logging.INFO, logger="finsight.forecasting"):
+        run_backtest_evaluation(sample_16_months())
+        assert any("Holt-Winters model included" in record.message for record in caplog.records)
+        assert any("Winning model:" in record.message for record in caplog.records)
+
+    caplog.clear()
+    with caplog.at_level(logging.INFO, logger="finsight.forecasting"):
+        short_series = sample_16_months()[:5]
+        run_backtest_evaluation(short_series)
+        assert any("Holt-Winters model skipped" in record.message for record in caplog.records)
+

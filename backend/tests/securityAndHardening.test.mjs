@@ -62,6 +62,36 @@ test("validateEnv throws if MONGODB_URI or CLIENT_URL is missing", () => {
   );
 });
 
+test("validateEnv throws if JWT_REFRESH_SECRET is missing in production", () => {
+  const envMissingRefresh = {
+    NODE_ENV: "production",
+    MONGODB_URI: "mongodb+srv://mock:mock@cluster.net/db",
+    CLIENT_URL: "http://localhost:5173",
+    JWT_SECRET: "cryptographically_secure_key_at_least_32_bytes_long!",
+    ML_API_KEY: "secure_ml_api_key_for_service_communication",
+  };
+
+  assert.throws(
+    () => validateEnv(envMissingRefresh),
+    /JWT_REFRESH_SECRET is required in production/i
+  );
+});
+
+test("validateEnv throws if ML_API_KEY is missing in production", () => {
+  const envMissingMlKey = {
+    NODE_ENV: "production",
+    MONGODB_URI: "mongodb+srv://mock:mock@cluster.net/db",
+    CLIENT_URL: "http://localhost:5173",
+    JWT_SECRET: "cryptographically_secure_key_at_least_32_bytes_long!",
+    JWT_REFRESH_SECRET: "secure_refresh_token_secret_at_least_32_characters_long!",
+  };
+
+  assert.throws(
+    () => validateEnv(envMissingMlKey),
+    /ML_API_KEY is required in production/i
+  );
+});
+
 test("validateEnv succeeds when all security requirements are satisfied", () => {
   const validEnv = {
     NODE_ENV: "production",
@@ -69,12 +99,16 @@ test("validateEnv succeeds when all security requirements are satisfied", () => 
     MONGODB_URI: "mongodb+srv://mock:mock@cluster.net/db",
     CLIENT_URL: "http://localhost:5173",
     JWT_SECRET: "cryptographically_secure_key_at_least_32_bytes_long!",
+    JWT_REFRESH_SECRET: "secure_refresh_token_secret_at_least_32_characters_long!",
+    ML_API_KEY: "secure_ml_service_key_for_production",
   };
 
   const parsed = validateEnv(validEnv);
   assert.equal(parsed.PORT, 5001);
   assert.equal(parsed.CLIENT_URL, "http://localhost:5173");
   assert.equal(parsed.JWT_SECRET.length >= 32, true);
+  assert.equal(parsed.JWT_REFRESH_SECRET.length >= 32, true);
+  assert.equal(parsed.ML_API_KEY, "secure_ml_service_key_for_production");
 });
 
 // -------------------------------------------------------------

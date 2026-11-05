@@ -1,7 +1,7 @@
 import Button from "./Button";
 
 function ErrorBanner({
-  message,
+  message = null,
   error = null,
   onRetry = null,
   onDismiss = null,
@@ -9,10 +9,21 @@ function ErrorBanner({
   style = {},
 }) {
   const resolveMessage = () => {
-    if (typeof message === "string" && message.trim()) return message;
+    if (typeof message === "string" && message.trim()) return message.trim();
+    if (message && typeof message.message === "string" && message.message.trim()) {
+      return message.message.trim();
+    }
     if (error) {
-      if (typeof error === "string" && error.trim()) return error;
-      if (typeof error.message === "string" && error.message.trim()) return error.message;
+      if (typeof error === "string" && error.trim()) return error.trim();
+      if (typeof error.message === "string" && error.message.trim()) return error.message.trim();
+      if (typeof error === "object") {
+        try {
+          const str = String(error);
+          if (str && str !== "[object Object]") return str;
+        } catch {
+          // ignore
+        }
+      }
       return "An unexpected error occurred.";
     }
     return null;

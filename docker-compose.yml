@@ -26,7 +26,7 @@ services:
       - "${ML_PORT:-8000}:8000"
     environment:
       - PORT=8000
-      - ML_API_KEY=${ML_SERVICE_API_KEY:-${ML_API_KEY:-finsight-ml-secret-key-2026}}
+      - ML_API_KEY=${ML_API_KEY}
       - ALLOWED_ORIGINS=http://localhost:5001,http://backend:5001,http://localhost:80,http://frontend:80,http://localhost:5173
     networks:
       - finsight-network
@@ -50,10 +50,10 @@ services:
       - PORT=5001
       - MONGODB_URI=${MONGODB_URI:-mongodb://mongo:27017/finsight}
       - CLIENT_URL=${CLIENT_URL:-http://localhost:80,http://localhost:5173}
-      - JWT_SECRET=${JWT_SECRET:-finsight_jwt_super_secret_production_key_minimum_32_chars!}
-      - JWT_REFRESH_SECRET=${JWT_REFRESH_SECRET:-finsight_refresh_token_super_secret_production_key_minimum_32_chars!}
+      - JWT_SECRET=${JWT_SECRET}
+      - JWT_REFRESH_SECRET=${JWT_REFRESH_SECRET}
       - ML_SERVICE_URL=http://ml-service:8000
-      - ML_API_KEY=${ML_SERVICE_API_KEY:-${ML_API_KEY:-finsight-ml-secret-key-2026}}
+      - ML_API_KEY=${ML_API_KEY}
       - LLM_API_KEY=${LLM_API_KEY:-}
       - LLM_PROVIDER=${LLM_PROVIDER:-openai}
       - LLM_MODEL=${LLM_MODEL:-gpt-4o-mini}
@@ -84,6 +84,12 @@ services:
         condition: service_healthy
     networks:
       - finsight-network
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:80/"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
 
 volumes:
   mongo-data:

@@ -34,7 +34,6 @@ from sklearn.metrics import (
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MODELS_DIR = os.path.join(BASE_DIR, "models")
 REPORTS_DIR = os.path.join(BASE_DIR, "reports")
-ROOT_REPORTS_DIR = os.path.join(os.path.dirname(BASE_DIR), "reports")
 
 RISK_MODEL_PATH = os.path.join(MODELS_DIR, "risk_model.joblib")
 RISK_SCALER_PATH = os.path.join(MODELS_DIR, "risk_scaler.joblib")
@@ -177,7 +176,6 @@ def train_and_evaluate_models(random_state: int = 42) -> dict:
     """
     os.makedirs(MODELS_DIR, exist_ok=True)
     os.makedirs(REPORTS_DIR, exist_ok=True)
-    os.makedirs(ROOT_REPORTS_DIR, exist_ok=True)
 
     print("Generating 2500 synthetic user financial profiles...")
     X, y, scores = generate_synthetic_risk_data(n_samples=2500, random_state=random_state)
@@ -530,12 +528,6 @@ The relative influence of each financial feature in determining vulnerability:
     with open(report_path, "w") as f:
         f.write(report)
     print(f"Saved evaluation report to: {report_path}")
-
-    # Copy to root reports directory as well
-    root_report_path = os.path.join(ROOT_REPORTS_DIR, "risk_evaluation.md")
-    with open(root_report_path, "w") as f:
-        f.write(report)
-    print(f"Saved evaluation report to: {root_report_path}")
 
 
 # ============================================================================

@@ -1,7 +1,7 @@
 # FinSight AI — Cash-Flow & Spending Forecast Evaluation Report
 
 **Model Version:** `forecast-v1.0`  
-**Evaluation Date:** `2026-11-04 11:39:20`  
+**Evaluation Date:** `2026-11-05 13:36:44`  
 **Benchmark Series Length:** 16 months (`2025-07` to `2026-10`)  
 **Selected Best Model:** **Seasonal Naive**
 

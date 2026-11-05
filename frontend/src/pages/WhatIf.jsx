@@ -308,10 +308,17 @@ function WhatIf() {
 
   function handleAskCopilotAboutScenario() {
     if (!simulationData) return;
-    const { baseline, simulated, deltas, goalFeasibility } = simulationData;
+    const { baseline, simulated, deltas, goalFeasibility, riskComparison, clusterComparison } = simulationData;
 
-    const baseRiskTier = (baseline?.savingsRate ?? 0) >= 25 ? "Low" : (baseline?.savingsRate ?? 0) >= 10 ? "Medium" : "High";
-    const simRiskTier = (simulated?.savingsRate ?? 0) >= 25 ? "Low" : (simulated?.savingsRate ?? 0) >= 10 ? "Medium" : "High";
+    const baseRiskTier =
+      riskComparison?.baseline?.predicted_class ||
+      ((baseline?.savingsRate ?? 0) >= 25 ? "Low" : (baseline?.savingsRate ?? 0) >= 10 ? "Medium" : "High");
+    const simRiskTier =
+      riskComparison?.simulated?.predicted_class ||
+      ((simulated?.savingsRate ?? 0) >= 25 ? "Low" : (simulated?.savingsRate ?? 0) >= 10 ? "Medium" : "High");
+
+    const baseCluster = clusterComparison?.baseline?.cluster_name || "Balanced Spender";
+    const simCluster = clusterComparison?.simulated?.cluster_name || "Balanced Spender";
 
     const promptText =
       `Please explain the impact of this What-If financial change:\n` +
@@ -320,13 +327,17 @@ function WhatIf() {
       `  - Monthly Expenses: ${formatCurrency(baseline.monthlyExpenses)}\n` +
       `  - Net Monthly Savings: ${formatCurrency(baseline.monthlySavings)} (${baseline.savingsRate}% savings rate)\n` +
       `  - Health Score: ${baseline.health?.score ?? "—"}/100\n` +
-      `  - Financial Risk Tier: ${baseRiskTier} Risk\n\n` +
+      `  - Financial Risk Tier: ${baseRiskTier} Risk${riskComparison?.isEstimated ? " (Estimated)" : " (ML Classified)"}\n` +
+      `  - Behavioral Cluster: ${baseCluster}\n\n` +
       `• SIMULATED / WHAT-IF STATE:\n` +
       `  - Monthly Income: ${formatCurrency(simulated.monthlyIncome)} (${deltas.income >= 0 ? "+" : ""}${formatCurrency(deltas.income)})\n` +
       `  - Monthly Expenses: ${formatCurrency(simulated.monthlyExpenses)} (${deltas.expenses >= 0 ? "+" : ""}${formatCurrency(deltas.expenses)})\n` +
       `  - Net Monthly Savings: ${formatCurrency(simulated.monthlySavings)} (${deltas.savings >= 0 ? "+" : ""}${formatCurrency(deltas.savings)}/mo, ${simulated.savingsRate}% rate)\n` +
       `  - Health Score: ${simulated.health?.score ?? "—"}/100\n` +
-      `  - Financial Risk Tier: ${simRiskTier} Risk\n\n` +
+      `  - Financial Risk Tier: ${simRiskTier} Risk${riskComparison?.isEstimated ? " (Estimated)" : " (ML Classified)"}\n` +
+      `  - Behavioral Cluster: ${simCluster}\n\n` +
+      `• 3-MONTH PROJECTED OUTFLOW COMPARISON:\n` +
+      forecast3MonthData.map((f) => `  - ${f.month}: Current ${formatCurrency(f.Baseline)} → Simulated ${formatCurrency(f.Simulated)} (${f.deltaExpense >= 0 ? "+" : ""}${formatCurrency(f.deltaExpense)})`).join("\n") + "\n\n" +
       `• ANNUAL SURPLUS DELTA: ${deltas.annualSavings >= 0 ? "+" : ""}${formatCurrency(deltas.annualSavings)}/year\n` +
       (goalFeasibility
         ? `• TARGET GOAL (${goalFeasibility.name}): Reached in ${goalFeasibility.monthsToGoalSim ? `${goalFeasibility.monthsToGoalSim} months` : "Unreachable"}` +
@@ -343,39 +354,82 @@ function WhatIf() {
   const categoryComparison = simulationData?.categoryComparison || [];
   const goal = simulationData?.goalFeasibility;
   const insights = simulationData?.insights || [];
+  const riskComparison = simulationData?.riskComparison;
+  const clusterComparison = simulationData?.clusterComparison;
+  const forecastComparison = simulationData?.forecastComparison;
 
-  // Risk Classification derived comparison
-  const baseRisk = (baseline?.savingsRate ?? 0) >= 25
-    ? { tier: "Low Risk", color: "#10b981", bg: "rgba(16, 185, 129, 0.15)", desc: "Solid liquidity reserve" }
-    : (baseline?.savingsRate ?? 0) >= 10
-    ? { tier: "Medium Risk", color: "#f59e0b", bg: "rgba(245, 158, 11, 0.15)", desc: "Moderate cash-flow cushion" }
-    : { tier: "High Risk", color: "#ef4444", bg: "rgba(239, 68, 68, 0.15)", desc: "Elevated vulnerability to shock" };
+  const isRiskEstimated = Boolean(riskComparison?.isEstimated);
+  const isForecastEstimated = Boolean(forecastComparison?.isEstimated);
+  const isClusterEstimated = Boolean(clusterComparison?.isEstimated);
 
-  const simRisk = (simulated?.savingsRate ?? 0) >= 25
-    ? { tier: "Low Risk", color: "#10b981", bg: "rgba(16, 185, 129, 0.15)", desc: "Solid liquidity reserve" }
-    : (simulated?.savingsRate ?? 0) >= 10
-    ? { tier: "Medium Risk", color: "#f59e0b", bg: "rgba(245, 158, 11, 0.15)", desc: "Moderate cash-flow cushion" }
-    : { tier: "High Risk", color: "#ef4444", bg: "rgba(239, 68, 68, 0.15)", desc: "Elevated vulnerability to shock" };
+  const getRiskMeta = (predClass) => {
+    const c = String(predClass || "").toLowerCase();
+    if (c === "low") {
+      return { tier: "Low Risk", color: "#10b981", bg: "rgba(16, 185, 129, 0.15)", desc: "Solid liquidity reserve & low distress vulnerability" };
+    }
+    if (c === "high") {
+      return { tier: "High Risk", color: "#ef4444", bg: "rgba(239, 68, 68, 0.15)", desc: "Elevated financial vulnerability to expenditure shocks" };
+    }
+    return { tier: "Medium Risk", color: "#f59e0b", bg: "rgba(245, 158, 11, 0.15)", desc: "Moderate cash-flow cushion & solvency buffer" };
+  };
+
+  const baseRiskClass =
+    riskComparison?.baseline?.predicted_class ||
+    ((baseline?.savingsRate ?? 0) >= 25 ? "Low" : (baseline?.savingsRate ?? 0) >= 10 ? "Medium" : "High");
+  const simRiskClass =
+    riskComparison?.simulated?.predicted_class ||
+    ((simulated?.savingsRate ?? 0) >= 25 ? "Low" : (simulated?.savingsRate ?? 0) >= 10 ? "Medium" : "High");
+
+  const baseRisk = getRiskMeta(baseRiskClass);
+  const simRisk = getRiskMeta(simRiskClass);
 
   // 3-Month Spending Forecast Comparison
-  const forecast3MonthData = baseline && simulated
-    ? [
-        { month: "Month +1", Baseline: baseline.monthlyExpenses, Simulated: simulated.monthlyExpenses },
-        { month: "Month +2", Baseline: Math.round(baseline.monthlyExpenses * 1.01), Simulated: Math.round(simulated.monthlyExpenses * 1.005) },
-        { month: "Month +3", Baseline: Math.round(baseline.monthlyExpenses * 1.02), Simulated: Math.round(simulated.monthlyExpenses * 1.01) },
-      ]
-    : [];
+  const forecast3MonthData =
+    forecastComparison?.comparison && forecastComparison.comparison.length > 0
+      ? forecastComparison.comparison.map((pt) => ({
+          month: pt.month,
+          Baseline: Number(pt.baselineExpense ?? pt.Baseline ?? 0),
+          Simulated: Number(pt.simulatedExpense ?? pt.Simulated ?? 0),
+          deltaExpense: Number(
+            pt.deltaExpense !== undefined
+              ? pt.deltaExpense
+              : (Number(pt.simulatedExpense ?? pt.Baseline ?? 0) - Number(pt.baselineExpense ?? pt.Baseline ?? 0))
+          ),
+        }))
+      : baseline && simulated
+      ? [
+          { month: "Month +1", Baseline: baseline.monthlyExpenses, Simulated: simulated.monthlyExpenses, deltaExpense: simulated.monthlyExpenses - baseline.monthlyExpenses },
+          { month: "Month +2", Baseline: Math.round(baseline.monthlyExpenses * 1.01), Simulated: Math.round(simulated.monthlyExpenses * 1.005), deltaExpense: Math.round(simulated.monthlyExpenses * 1.005 - baseline.monthlyExpenses * 1.01) },
+          { month: "Month +3", Baseline: Math.round(baseline.monthlyExpenses * 1.02), Simulated: Math.round(simulated.monthlyExpenses * 1.01), deltaExpense: Math.round(simulated.monthlyExpenses * 1.01 - baseline.monthlyExpenses * 1.02) },
+        ]
+      : [];
 
   // Cluster Persona Comparison
-  const getPersona = (rate) => {
+  const getPersona = (clusterName, rate) => {
+    if (clusterName) {
+      const c = String(clusterName).toLowerCase();
+      if (c.includes("disciplined") || c.includes("saver")) {
+        return { label: clusterName, color: "#10b981", tag: "Wealth Builder" };
+      }
+      if (c.includes("high-outflow") || c.includes("outflow")) {
+        return { label: clusterName, color: "#f59e0b", tag: "Needs Cushion" };
+      }
+      return { label: clusterName, color: "#38bdf8", tag: "Prudent Steward" };
+    }
     if (rate >= 30) return { label: "Disciplined Wealth Builder", color: "#10b981" };
     if (rate >= 15) return { label: "Moderate Balanced Spender", color: "#38bdf8" };
     if (rate >= 0) return { label: "Tight Margin Spender", color: "#f59e0b" };
     return { label: "Deficit Spender", color: "#ef4444" };
   };
 
-  const basePersona = getPersona(baseline?.savingsRate || 0);
-  const simPersona = getPersona(simulated?.savingsRate || 0);
+  const basePersona = getPersona(
+    clusterComparison?.baseline?.cluster_name,
+    baseline?.savingsRate || 0
+  );
+  const simPersona = getPersona(
+    clusterComparison?.simulated?.cluster_name,
+    simulated?.savingsRate || 0
+  );
 
   const clusterComparisonData = baseline && simulated
     ? [
@@ -879,14 +933,49 @@ function WhatIf() {
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: "16px" }}>
                   {/* Risk Tier Comparison Card */}
                   <div className="card" style={{ padding: "20px" }}>
-                    <h3 style={{ fontSize: "16px", marginBottom: "4px", color: "#f1f5fb" }}>
-                      🛡️ ML Risk Vulnerability Shift
-                    </h3>
-                    <p style={{ fontSize: "12px", color: "#94a3b8", marginBottom: "16px" }}>
-                      Multi-class risk rating under current baseline versus simulated behavior.
-                    </p>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "8px", gap: "10px" }}>
+                      <div>
+                        <h3 style={{ fontSize: "16px", margin: "0 0 4px 0", color: "#f1f5fb" }}>
+                          🛡️ ML Risk Vulnerability Shift
+                        </h3>
+                        <p style={{ fontSize: "12px", color: "#94a3b8", margin: 0 }}>
+                          Multi-class risk rating under current baseline versus simulated behavior.
+                        </p>
+                      </div>
+                      {isRiskEstimated ? (
+                        <span
+                          style={{
+                            fontSize: "11px",
+                            padding: "3px 8px",
+                            borderRadius: "6px",
+                            background: "rgba(245, 158, 11, 0.15)",
+                            border: "1px solid rgba(245, 158, 11, 0.35)",
+                            color: "#fbbf24",
+                            fontWeight: 600,
+                            whiteSpace: "nowrap",
+                          }}
+                        >
+                          Estimated
+                        </span>
+                      ) : (
+                        <span
+                          style={{
+                            fontSize: "11px",
+                            padding: "3px 8px",
+                            borderRadius: "6px",
+                            background: "rgba(16, 185, 129, 0.15)",
+                            border: "1px solid rgba(16, 185, 129, 0.3)",
+                            color: "#10b981",
+                            fontWeight: 600,
+                            whiteSpace: "nowrap",
+                          }}
+                        >
+                          ML Verified
+                        </span>
+                      )}
+                    </div>
 
-                    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px", background: "rgba(15, 23, 42, 0.6)", padding: "16px", borderRadius: "10px", border: "1px solid #1f2e46" }}>
+                    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px", background: "rgba(15, 23, 42, 0.6)", padding: "16px", borderRadius: "10px", border: "1px solid #1f2e46", marginTop: "12px" }}>
                       <div>
                         <span style={{ fontSize: "11px", color: "#94a3b8", textTransform: "uppercase", fontWeight: 600 }}>
                           Current State
@@ -921,12 +1010,47 @@ function WhatIf() {
 
                   {/* 3-Month Spending Forecast Trajectory */}
                   <div className="card" style={{ padding: "20px" }}>
-                    <h3 style={{ fontSize: "16px", marginBottom: "4px", color: "#f1f5fb" }}>
-                      📈 3-Month Forward Forecast Comparison
-                    </h3>
-                    <p style={{ fontSize: "12px", color: "#94a3b8", marginBottom: "12px" }}>
-                      Outflow trajectory projected across next quarter under each scenario.
-                    </p>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "6px", gap: "10px" }}>
+                      <div>
+                        <h3 style={{ fontSize: "16px", margin: "0 0 4px 0", color: "#f1f5fb" }}>
+                          📈 3-Month Forward Forecast Comparison
+                        </h3>
+                        <p style={{ fontSize: "12px", color: "#94a3b8", margin: 0 }}>
+                          Outflow trajectory projected across next quarter under each scenario.
+                        </p>
+                      </div>
+                      {isForecastEstimated ? (
+                        <span
+                          style={{
+                            fontSize: "11px",
+                            padding: "3px 8px",
+                            borderRadius: "6px",
+                            background: "rgba(245, 158, 11, 0.15)",
+                            border: "1px solid rgba(245, 158, 11, 0.35)",
+                            color: "#fbbf24",
+                            fontWeight: 600,
+                            whiteSpace: "nowrap",
+                          }}
+                        >
+                          Estimated
+                        </span>
+                      ) : (
+                        <span
+                          style={{
+                            fontSize: "11px",
+                            padding: "3px 8px",
+                            borderRadius: "6px",
+                            background: "rgba(16, 185, 129, 0.15)",
+                            border: "1px solid rgba(16, 185, 129, 0.3)",
+                            color: "#10b981",
+                            fontWeight: 600,
+                            whiteSpace: "nowrap",
+                          }}
+                        >
+                          ML Forecast
+                        </span>
+                      )}
+                    </div>
 
                     <div style={{ width: "100%", height: 160 }}>
                       <ResponsiveContainer width="100%" height="100%">
@@ -957,9 +1081,35 @@ function WhatIf() {
                         How user segmentation coordinates adjust across savings, health index, and surplus ratio.
                       </p>
                     </div>
-                    <span style={{ fontSize: "11px", padding: "4px 10px", borderRadius: "6px", background: "rgba(16, 185, 129, 0.15)", color: "#10b981", fontWeight: 600 }}>
-                      K-Means Vector Shift
-                    </span>
+                    {isClusterEstimated ? (
+                      <span
+                        style={{
+                          fontSize: "11px",
+                          padding: "3px 8px",
+                          borderRadius: "6px",
+                          background: "rgba(245, 158, 11, 0.15)",
+                          border: "1px solid rgba(245, 158, 11, 0.35)",
+                          color: "#fbbf24",
+                          fontWeight: 600,
+                        }}
+                      >
+                        Estimated
+                      </span>
+                    ) : (
+                      <span
+                        style={{
+                          fontSize: "11px",
+                          padding: "4px 10px",
+                          borderRadius: "6px",
+                          background: "rgba(16, 185, 129, 0.15)",
+                          border: "1px solid rgba(16, 185, 129, 0.3)",
+                          color: "#10b981",
+                          fontWeight: 600,
+                        }}
+                      >
+                        K-Means Vector Shift
+                      </span>
+                    )}
                   </div>
 
                   <div style={{ width: "100%", height: 200 }}>

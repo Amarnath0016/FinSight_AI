@@ -28,7 +28,7 @@ const getHealthScore = asyncHandler(async (req, res) => {
       features,
       calculatedAt: new Date(),
     },
-    { upsert: true, new: true }
+    { upsert: true, returnDocument: 'after' }
   );
 
   // 5. Store snapshot in HealthScore model

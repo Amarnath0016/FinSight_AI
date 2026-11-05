@@ -1,0 +1,1760 @@
+openapi: 3.0.3
+info:
+  title: FinSight AI API
+  description: |
+    Production REST API documentation for FinSight AI — an advanced agentic personal finance intelligence platform.
+    Features include zero-trust JWT authentication, transaction ingestion & anomaly detection, pure-function financial health scoring, cash-flow forecasting, spending clustering, What-If simulation, and grounded AI Copilot reasoning.
+  version: 1.0.0
+  contact:
+    name: FinSight AI Engineering Team
+    url: https://github.com/amarnath-yadav/FinSight_AI
+
+servers:
+  - url: http://localhost:5001
+    description: Local Backend Service
+  - url: https://api.finsight.ai
+    description: Production Environment
+
+tags:
+  - name: Health
+    description: Service availability & system diagnostics
+  - name: Auth
+    description: User registration, authentication, and JWT lifecycle
+  - name: Transactions
+    description: Transaction record ingestion, pagination, and CRUD management
+  - name: Upload
+    description: Statement CSV upload validation, staging, and commitment
+  - name: Health Score
+    description: Pure-function weighted financial health scoring (0-100) & historical tracking
+  - name: Machine Learning
+    description: Risk classification, anomaly detection, Holt-Winters forecasting, and model diagnostics
+  - name: Analytics
+    description: Cohort clustering, PCA dimensionality reduction, subscriptions, and spending distributions
+  - name: AI Copilot
+    description: Grounded conversational financial reasoning, intent routing, and RAG knowledge retrieval
+  - name: Simulation
+    description: What-If scenario simulations, EMI affordability checks, and budget planning
+  - name: Budgets
+    description: Category monthly budget thresholds and pacing tracking
+
+paths:
+  /:
+    get:
+      tags: [Health]
+      summary: Root welcome probe
+      description: Returns service name, online status, and version.
+      responses:
+        "200":
+          description: Service is online
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  name:
+                    type: string
+                    example: FinSight AI API
+                  status:
+                    type: string
+                    example: online
+                  message:
+                    type: string
+                    example: Welcome to FinSight AI API
+                  version:
+                    type: string
+                    example: 1.0.0
+
+  /api/health:
+    get:
+      tags: [Health]
+      summary: Service health check probe
+      description: Returns service uptime, database connectivity status, and timestamp.
+      responses:
+        "200":
+          description: Service is healthy and operational
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthCheckResponse"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /api/auth/register:
+    post:
+      tags: [Auth]
+      summary: Register a new user account
+      description: Creates user credentials, generates access JWT and refresh token.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, email, password]
+              properties:
+                name:
+                  type: string
+                  example: Jane Doe
+                email:
+                  type: string
+                  format: email
+                  example: jane@example.com
+                password:
+                  type: string
+                  format: password
+                  minLength: 8
+                  example: SecurePass123!
+      responses:
+        "201":
+          description: User registered successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthSuccessResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "409":
+          description: Duplicate email conflict
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /api/auth/login:
+    post:
+      tags: [Auth]
+      summary: Authenticate user credentials
+      description: Validates email and password, returning JWT access token and setting httpOnly refresh cookie.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email:
+                  type: string
+                  format: email
+                  example: jane@example.com
+                password:
+                  type: string
+                  format: password
+                  example: SecurePass123!
+      responses:
+        "200":
+          description: Successfully authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthSuccessResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/auth/refresh:
+    post:
+      tags: [Auth]
+      summary: Refresh JWT access token
+      description: Issues a new 1-hour access token using the valid httpOnly refresh token cookie.
+      responses:
+        "200":
+          description: Access token refreshed
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  token:
+                    type: string
+                    example: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/auth/logout:
+    post:
+      tags: [Auth]
+      summary: Terminate user session
+      description: Clears httpOnly refresh token cookie.
+      responses:
+        "200":
+          description: Successfully logged out
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Logged out successfully
+
+  /api/auth/me:
+    get:
+      tags: [Auth]
+      summary: Get current authenticated user profile
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Authenticated user details
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  user:
+                    $ref: "#/components/schemas/UserProfile"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/transactions:
+    get:
+      tags: [Transactions]
+      summary: List user transactions with filters & pagination
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: query
+          name: page
+          schema:
+            type: integer
+            default: 1
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            default: 20
+        - in: query
+          name: type
+          schema:
+            type: string
+            enum: [all, income, expense, debt]
+        - in: query
+          name: category
+          schema:
+            type: string
+        - in: query
+          name: startDate
+          schema:
+            type: string
+            format: date
+        - in: query
+          name: endDate
+          schema:
+            type: string
+            format: date
+        - in: query
+          name: search
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Paginated transaction roster
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Transaction"
+                  meta:
+                    type: object
+                    properties:
+                      total:
+                        type: integer
+                        example: 101
+                      page:
+                        type: integer
+                        example: 1
+                      pages:
+                        type: integer
+                        example: 6
+                      limit:
+                        type: integer
+                        example: 20
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    post:
+      tags: [Transactions]
+      summary: Create a new transaction
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title, amount, type, category, date]
+              properties:
+                title:
+                  type: string
+                  example: Supermarket Groceries
+                amount:
+                  type: number
+                  example: 3250
+                type:
+                  type: string
+                  enum: [income, expense, debt]
+                  example: expense
+                category:
+                  type: string
+                  example: Food
+                merchant:
+                  type: string
+                  example: BigBasket
+                date:
+                  type: string
+                  format: date
+                  example: "2026-10-15"
+      responses:
+        "201":
+          description: Transaction created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: "#/components/schemas/Transaction"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/transactions/{id}:
+    put:
+      tags: [Transactions]
+      summary: Update existing transaction
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+          example: 6aec421ea774290f044a8cd2
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title:
+                  type: string
+                amount:
+                  type: number
+                category:
+                  type: string
+                merchant:
+                  type: string
+                date:
+                  type: string
+                  format: date
+      responses:
+        "200":
+          description: Transaction updated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: "#/components/schemas/Transaction"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    delete:
+      tags: [Transactions]
+      summary: Delete transaction
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+          example: 6aec421ea774290f044a8cd2
+      responses:
+        "200":
+          description: Transaction deleted
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Transaction deleted successfully
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/transactions/{id}/anomaly-feedback:
+    patch:
+      tags: [Transactions]
+      summary: Provide user feedback on flagged anomaly
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+          example: 6aec421ea774290f044a8cd2
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                feedback:
+                  type: string
+                  example: marked_normal
+      responses:
+        "200":
+          description: Feedback recorded and anomaly flag cleared
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Transaction marked as normal
+                  data:
+                    $ref: "#/components/schemas/Transaction"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/upload/preview:
+    post:
+      tags: [Upload]
+      summary: Preview and validate bank statement CSV
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+      responses:
+        "200":
+          description: Validated preview metadata and staged rows
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  preview:
+                    type: array
+                    items:
+                      type: object
+                  totalRows:
+                    type: integer
+                    example: 45
+                  validRows:
+                    type: integer
+                    example: 45
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/upload/commit:
+    post:
+      tags: [Upload]
+      summary: Persist validated transactions to database
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [transactions]
+              properties:
+                transactions:
+                  type: array
+                  items:
+                    type: object
+      responses:
+        "200":
+          description: Transactions persisted successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  insertedCount:
+                    type: integer
+                    example: 45
+                  message:
+                    type: string
+                    example: Successfully committed 45 transactions
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/health-score:
+    get:
+      tags: [Health Score]
+      summary: Calculate user's weighted financial health score (0-100)
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Computed score, 5 weighted components, and improvement insights
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: "#/components/schemas/HealthScore"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/health-score/history:
+    get:
+      tags: [Health Score]
+      summary: Retrieve historical progression of financial health scores
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Chronological list of historical scores
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  count:
+                    type: integer
+                    example: 12
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/HealthScore"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/ml/risk:
+    get:
+      tags: [Machine Learning]
+      summary: Get latest computed risk assessment
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Latest financial risk assessment
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: "#/components/schemas/RiskAssessment"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    post:
+      tags: [Machine Learning]
+      summary: Force re-evaluate financial risk classification
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Predicted risk class, probabilities, and top contributing risk factors
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: "#/components/schemas/RiskAssessment"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/ml/risk/model-info:
+    get:
+      tags: [Machine Learning]
+      summary: Retrieve risk classifier diagnostics and evaluation metadata
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Model evaluation metrics, feature weights, and confusion matrix
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RiskDiagnostics"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/ml/anomalies:
+    get:
+      tags: [Machine Learning]
+      summary: Fetch currently flagged outlier transactions
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: List of active anomalous transactions
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  count:
+                    type: integer
+                    example: 2
+                  anomalies:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Anomaly"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    post:
+      tags: [Machine Learning]
+      summary: Run Isolation Forest transaction anomaly detection
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Flagged transactions with anomaly scores (0-100) and plain-English reasons
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  count:
+                    type: integer
+                    example: 2
+                  method:
+                    type: string
+                    example: IsolationForest
+                  anomalies:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Anomaly"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/ml/forecast:
+    get:
+      tags: [Machine Learning]
+      summary: 3-month spending forecast via lag autoregression or Holt-Winters
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: 3-month forecast values, intervals, model metadata, and confidence flags
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: "#/components/schemas/ForecastResult"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/analytics/segmentation:
+    get:
+      tags: [Analytics]
+      summary: Retrieve KMeans spender segmentation and cluster persona
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Cluster persona, description, recommendations, and engineered feature vector
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClusterSegmentation"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/analytics/cluster-pca:
+    get:
+      tags: [Analytics]
+      summary: Retrieve 2D PCA projected points and cluster centroids
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Principal component coordinates for cohort visualization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PcaData"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/analytics/subscriptions:
+    get:
+      tags: [Analytics]
+      summary: Detect recurring subscriptions and recurring merchant bills
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Detected subscription commitments and total monthly burn
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  count:
+                    type: integer
+                    example: 3
+                  monthlyTotal:
+                    type: number
+                    example: 1899
+                  subscriptions:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Subscription"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/analytics/budget-pacing:
+    get:
+      tags: [Analytics]
+      summary: Compute category budget pacing, daily burn rate, and projected month-end totals
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Pacing metrics across active budget buckets
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  daysInMonth:
+                    type: integer
+                    example: 31
+                  dayOfMonth:
+                    type: integer
+                    example: 15
+                  categoryBudgets:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/BudgetPacing"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/analytics/monthly:
+    get:
+      tags: [Analytics]
+      summary: Retrieve chronological monthly cash-flow pacing (income vs expense vs net)
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Monthly cash flow time-series
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  count:
+                    type: integer
+                    example: 12
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        month:
+                          type: string
+                          example: "2026-03"
+                        income:
+                          type: number
+                          example: 85000
+                        expense:
+                          type: number
+                          example: 42000
+                        debt:
+                          type: number
+                          example: 10000
+                        netSavings:
+                          type: number
+                          example: 33000
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/analytics/categories:
+    get:
+      tags: [Analytics]
+      summary: Retrieve category expenditure share and aggregate volume
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Category expense breakdown
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  totalExpense:
+                    type: number
+                    example: 442296
+                  count:
+                    type: integer
+                    example: 6
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        category:
+                          type: string
+                          example: Housing
+                        amount:
+                          type: number
+                          example: 284000
+                        count:
+                          type: integer
+                          example: 16
+                        percentage:
+                          type: number
+                          example: 49.1
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/analytics/top-merchants:
+    get:
+      tags: [Analytics]
+      summary: Retrieve top counterparties ranked by total expenditure volume
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            default: 10
+      responses:
+        "200":
+          description: Ranked merchant roster
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  count:
+                    type: integer
+                    example: 10
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        merchant:
+                          type: string
+                          example: Urban Living Real Estate
+                        amount:
+                          type: number
+                          example: 284000
+                        count:
+                          type: integer
+                          example: 16
+                        category:
+                          type: string
+                          example: Housing
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/copilot/chat:
+    post:
+      tags: [AI Copilot]
+      summary: Submit a query to the Grounded AI Financial Copilot
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [message]
+              properties:
+                message:
+                  type: string
+                  example: "What is my financial health score and how can I improve it?"
+      responses:
+        "200":
+          description: Grounded response with intent, source badge, and educational disclaimer
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: object
+                    properties:
+                      role:
+                        type: string
+                        example: assistant
+                      content:
+                        type: string
+                      source:
+                        type: string
+                        enum: [user_data, ml_risk, ml_forecast, ml_anomalies, general_education, simulation_engine]
+                      timestamp:
+                        type: string
+                        format: date-time
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/copilot/history:
+    get:
+      tags: [AI Copilot]
+      summary: Fetch conversation message history
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Ordered list of conversation messages
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  messages:
+                    type: array
+                    items:
+                      type: object
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    delete:
+      tags: [AI Copilot]
+      summary: Clear user's Copilot conversation history
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Conversation cleared
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Chat history cleared successfully
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/simulate:
+    post:
+      tags: [Simulation]
+      summary: Run What-If financial simulation
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                incomeAdjustmentPct:
+                  type: number
+                  example: 10
+                categoryCuts:
+                  type: object
+                  additionalProperties:
+                    type: number
+                  example: { "Dining Out": 20 }
+                newEmiAmount:
+                  type: number
+                  example: 5000
+      responses:
+        "200":
+          description: Simulated cash flow, savings rate delta, goal completion timeline, and ML comparisons
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  baseline:
+                    type: object
+                  simulated:
+                    type: object
+                  deltas:
+                    type: object
+                  ml_comparison:
+                    type: object
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/scenarios:
+    get:
+      tags: [Simulation]
+      summary: List user's saved What-If scenarios
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: List of saved scenario documents
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  count:
+                    type: integer
+                    example: 2
+                  scenarios:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Scenario"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    post:
+      tags: [Simulation]
+      summary: Save a What-If scenario
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name:
+                  type: string
+                  example: "Aggressive Savings Plan 2026"
+                adjustments:
+                  type: object
+      responses:
+        "201":
+          description: Scenario saved
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  scenario:
+                    $ref: "#/components/schemas/Scenario"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/scenarios/{id}:
+    delete:
+      tags: [Simulation]
+      summary: Delete saved scenario
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+          example: 6aec421ea774290f044a8cd2
+      responses:
+        "200":
+          description: Scenario deleted successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Scenario removed successfully
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/budgets:
+    get:
+      tags: [Budgets]
+      summary: List user category budgets
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Active category budgets
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  count:
+                    type: integer
+                    example: 4
+                  budgets:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Budget"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    post:
+      tags: [Budgets]
+      summary: Create or update monthly budget for a category
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [category, monthlyLimit]
+              properties:
+                category:
+                  type: string
+                  example: Groceries
+                monthlyLimit:
+                  type: number
+                  example: 12000
+      responses:
+        "200":
+          description: Budget saved successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Budget configured successfully
+                  budget:
+                    $ref: "#/components/schemas/Budget"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/budgets/{id}:
+    delete:
+      tags: [Budgets]
+      summary: Remove a category budget
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+          example: 6aec421ea774290f044a8cd2
+      responses:
+        "200":
+          description: Budget deleted successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Budget removed successfully
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Standard JWT Bearer token obtained from /api/auth/login or /api/auth/register.
+
+  responses:
+    BadRequest:
+      description: Bad request or validation failure
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    Unauthorized:
+      description: Missing, invalid, or expired JWT credentials
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    NotFound:
+      description: Requested resource was not found or belongs to another user
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    InternalError:
+      description: Server encountered an unhandled exception
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+
+  schemas:
+    ErrorResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: false
+        message:
+          type: string
+          example: Invalid transaction details provided
+        statusCode:
+          type: integer
+          example: 400
+        timestamp:
+          type: string
+          format: date-time
+
+    HealthCheckResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        message:
+          type: string
+          example: FinSight AI backend is running
+        uptime:
+          type: integer
+          example: 1845
+        database:
+          type: object
+          properties:
+            status:
+              type: string
+              example: connected
+            connected:
+              type: boolean
+              example: true
+        timestamp:
+          type: string
+          format: date-time
+
+    UserProfile:
+      type: object
+      properties:
+        id:
+          type: string
+          example: 6aec421ea774290f044a8cd1
+        name:
+          type: string
+          example: Jane Doe
+        email:
+          type: string
+          example: jane@example.com
+        role:
+          type: string
+          example: user
+
+    AuthSuccessResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        token:
+          type: string
+          example: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+        user:
+          $ref: "#/components/schemas/UserProfile"
+
+    Transaction:
+      type: object
+      properties:
+        _id:
+          type: string
+          example: 6aec421ea774290f044a8cd2
+        userId:
+          type: string
+          example: 6aec421ea774290f044a8cd1
+        title:
+          type: string
+          example: Supermarket Groceries
+        amount:
+          type: number
+          example: 3250
+        type:
+          type: string
+          enum: [income, expense, debt]
+          example: expense
+        category:
+          type: string
+          example: Food
+        merchant:
+          type: string
+          example: BigBasket
+        date:
+          type: string
+          format: date
+          example: "2026-10-15"
+        isAnomaly:
+          type: boolean
+          example: false
+        anomalyScore:
+          type: number
+          example: 12
+        anomalyReason:
+          type: string
+          example: Within standard category variance
+
+    Budget:
+      type: object
+      properties:
+        _id:
+          type: string
+          example: 6aec421ea774290f044a8cd3
+        userId:
+          type: string
+          example: 6aec421ea774290f044a8cd1
+        category:
+          type: string
+          example: Groceries
+        monthlyLimit:
+          type: number
+          example: 12000
+
+    Scenario:
+      type: object
+      properties:
+        _id:
+          type: string
+          example: 6aec421ea774290f044a8cd4
+        userId:
+          type: string
+          example: 6aec421ea774290f044a8cd1
+        name:
+          type: string
+          example: Aggressive Savings Plan
+        adjustments:
+          type: object
+        createdAt:
+          type: string
+          format: date-time
+
+    HealthScore:
+      type: object
+      properties:
+        totalScore:
+          type: number
+          example: 82
+        tier:
+          type: string
+          enum: [Excellent, Moderate, At Risk]
+          example: Excellent
+        components:
+          type: object
+          properties:
+            savingsRateScore:
+              type: number
+              example: 32
+            debtToIncomeScore:
+              type: number
+              example: 22
+            emergencyFundScore:
+              type: number
+              example: 15
+            expenseRatioScore:
+              type: number
+              example: 8
+            budgetPacingScore:
+              type: number
+              example: 5
+        insights:
+          type: array
+          items:
+            type: string
+
+    RiskAssessment:
+      type: object
+      properties:
+        predicted_class:
+          type: string
+          enum: [Low, Medium, High]
+          example: Low
+        risk_score:
+          type: number
+          example: 18
+        confidence_score:
+          type: number
+          example: 91
+        probabilities:
+          type: object
+          properties:
+            Low:
+              type: number
+              example: 0.91
+            Medium:
+              type: number
+              example: 0.07
+            High:
+              type: number
+              example: 0.02
+        top_risk_drivers:
+          type: array
+          items:
+            type: object
+        source:
+          type: string
+          example: python-ml
+        model_version:
+          type: string
+          example: risk-v1.0
+
+    RiskDiagnostics:
+      type: object
+      properties:
+        model_name:
+          type: string
+          example: Multinomial Logistic Regression
+        model_version:
+          type: string
+          example: risk-v1.0
+        metrics:
+          type: object
+          properties:
+            accuracy:
+              type: number
+              example: 0.94
+            macro_f1:
+              type: number
+              example: 0.93
+            test_samples:
+              type: integer
+              example: 500
+        feature_importances:
+          type: object
+        confusion_matrix:
+          type: array
+          items:
+            type: array
+            items:
+              type: integer
+
+    Anomaly:
+      type: object
+      properties:
+        _id:
+          type: string
+          example: 6aec421ea774290f044a8cd5
+        title:
+          type: string
+          example: Luxury Electronic Store
+        merchant:
+          type: string
+          example: MegaTech
+        amount:
+          type: number
+          example: 45000
+        category:
+          type: string
+          example: Electronics
+        date:
+          type: string
+          format: date
+          example: "2026-03-02"
+        anomalyScore:
+          type: number
+          example: 88
+        anomalyReason:
+          type: string
+          example: Transaction amount exceeds 3.5x category median
+
+    ForecastResult:
+      type: object
+      properties:
+        model_name:
+          type: string
+          example: Holt-Winters Exponential Smoothing
+        model_version:
+          type: string
+          example: forecast-v1.0
+        is_low_confidence:
+          type: boolean
+          example: false
+        historical_series:
+          type: array
+          items:
+            type: object
+            properties:
+              month:
+                type: string
+                example: "2026-02"
+              expense:
+                type: number
+                example: 35000
+              income:
+                type: number
+                example: 80000
+        predictions:
+          type: array
+          items:
+            type: object
+            properties:
+              month:
+                type: string
+                example: "2026-03"
+              predicted_expense:
+                type: number
+                example: 37200
+              lower_bound:
+                type: number
+                example: 34000
+              upper_bound:
+                type: number
+                example: 40400
+        metrics:
+          type: object
+          properties:
+            mae:
+              type: number
+              example: 1450
+            rmse:
+              type: number
+              example: 1820
+            mape:
+              type: number
+              example: 4.8
+
+    ClusterSegmentation:
+      type: object
+      properties:
+        hasData:
+          type: boolean
+          example: true
+        segmentation:
+          type: object
+          properties:
+            available:
+              type: boolean
+              example: true
+            cluster_id:
+              type: integer
+              example: 2
+            cluster_name:
+              type: string
+              example: Balanced Spender
+            description:
+              type: string
+              example: Moderate savings with controlled discretionary expenditures.
+            recommendation:
+              type: string
+              example: Target a 5% increase in automated monthly savings deposit.
+            model_version:
+              type: string
+              example: kmeans-v1.0
+            pca_coordinates:
+              type: object
+              properties:
+                x:
+                  type: number
+                  example: 0.42
+                y:
+                  type: number
+                  example: -0.15
+        features:
+          type: object
+          properties:
+            income:
+              type: number
+              example: 85000
+            savings_rate:
+              type: number
+              example: 35.5
+
+    PcaData:
+      type: object
+      properties:
+        pca_points:
+          type: array
+          items:
+            type: object
+            properties:
+              x:
+                type: number
+              y:
+                type: number
+              cluster_id:
+                type: integer
+              cluster_name:
+                type: string
+        centroids:
+          type: array
+          items:
+            type: object
+        total_explained_variance:
+          type: number
+          example: 0.962
+        cluster_sizes:
+          type: object
+        metrics:
+          type: object
+
+    Subscription:
+      type: object
+      properties:
+        merchant:
+          type: string
+          example: Netflix
+        category:
+          type: string
+          example: Entertainment
+        estimatedMonthlyAmount:
+          type: number
+          example: 649
+        frequency:
+          type: string
+          example: Monthly
+
+    BudgetPacing:
+      type: object
+      properties:
+        category:
+          type: string
+          example: Groceries
+        monthlyLimit:
+          type: number
+          example: 12000
+        spentSoFar:
+          type: number
+          example: 6500
+        projectedMonthEnd:
+          type: number
+          example: 13433
+        status:
+          type: string
+          enum: [ON_TRACK, AT_RISK, OVER_BUDGET]
+          example: AT_RISK

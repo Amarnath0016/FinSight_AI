@@ -2,22 +2,114 @@ const API_BASE_URL =
   import.meta.env.VITE_API_URL || "http://localhost:5001";
 
 const TOKEN_KEY = "finsight_auth_token";
+let inMemoryToken = null;
+let authFailureHandler = null;
+let refreshPromise = null;
+
+export function setAuthFailureHandler(handler) {
+  authFailureHandler = handler;
+}
 
 export function getStoredToken() {
-  return localStorage.getItem(TOKEN_KEY);
+  if (inMemoryToken) return inMemoryToken;
+  try {
+    const val = sessionStorage.getItem(TOKEN_KEY);
+    if (val) {
+      inMemoryToken = val;
+      return val;
+    }
+  } catch {
+    // sessionStorage unavailable
+  }
+  return null;
 }
 
 export function setStoredToken(token) {
-  if (token) {
-    localStorage.setItem(TOKEN_KEY, token);
-  } else {
-    localStorage.removeItem(TOKEN_KEY);
+  inMemoryToken = token || null;
+  try {
+    if (token) {
+      sessionStorage.setItem(TOKEN_KEY, token);
+    } else {
+      sessionStorage.removeItem(TOKEN_KEY);
+    }
+  } catch {
+    // sessionStorage unavailable
   }
 }
 
 export function clearStoredToken() {
-  localStorage.removeItem(TOKEN_KEY);
-  localStorage.removeItem("finsight_auth_user");
+  inMemoryToken = null;
+  try {
+    sessionStorage.removeItem(TOKEN_KEY);
+    sessionStorage.removeItem("finsight_auth_user");
+    localStorage.removeItem("finsight_auth_user");
+  } catch {
+    // sessionStorage unavailable
+  }
+}
+
+async function refreshAccessToken() {
+  if (refreshPromise) return refreshPromise;
+
+  refreshPromise = (async () => {
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/auth/refresh`, {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+      });
+
+      if (!response.ok) {
+        throw new Error("Refresh token expired or invalid");
+      }
+
+      const data = await response.json();
+      if (data?.token) {
+        setStoredToken(data.token);
+        return data.token;
+      }
+      throw new Error("No token returned by refresh endpoint");
+    } finally {
+      refreshPromise = null;
+    }
+  })();
+
+  return refreshPromise;
+}
+
+export async function apiFetch(url, options = {}) {
+  const token = getStoredToken();
+  const headers = { ...(options.headers || {}) };
+
+  if (token && !headers["Authorization"]) {
+    headers["Authorization"] = `Bearer ${token}`;
+  }
+
+  const mergedOptions = {
+    ...options,
+    headers,
+  };
+
+  let response = await fetch(url, mergedOptions);
+
+  if (response.status === 401 && !url.includes("/api/auth/refresh")) {
+    try {
+      const newToken = await refreshAccessToken();
+      const retryHeaders = { ...(options.headers || {}), Authorization: `Bearer ${newToken}` };
+      response = await fetch(url, {
+        ...options,
+        headers: retryHeaders,
+      });
+    } catch {
+      clearStoredToken();
+      if (typeof authFailureHandler === "function") {
+        authFailureHandler();
+      }
+      throw new Error("Session expired. Please log in again.");
+    }
+  }
+
+  return response;
 }
 
 function getAuthHeaders() {

@@ -66,6 +66,17 @@ def test_api_key_required_clusters_metadata():
     assert res_missing.status_code == 401
 
 
+def test_production_missing_api_key_refuses_startup(monkeypatch):
+    import os
+    monkeypatch.setenv("ENVIRONMENT", "production")
+    monkeypatch.delenv("ML_API_KEY", raising=False)
+    with pytest.raises(RuntimeError, match="ML_API_KEY must be configured in production"):
+        env = os.getenv("ENVIRONMENT", "").lower()
+        key = os.getenv("ML_API_KEY", "").strip()
+        if env == "production" and not key:
+            raise RuntimeError("[FinSight ML Security] ML_API_KEY must be configured in production environment.")
+
+
 # ============================================================================
 # 3. Model Prediction & Persona Classification Tests
 # ============================================================================

@@ -1,10 +1,18 @@
 import os
 import math
+import logging
 from datetime import datetime
 from typing import List, Dict, Any, Optional, Tuple
 import numpy as np
 from sklearn.linear_model import LinearRegression
 from sklearn.metrics import mean_absolute_error, mean_squared_error
+
+logger = logging.getLogger("finsight.forecasting")
+if not logger.handlers:
+    handler = logging.StreamHandler()
+    handler.setFormatter(logging.Formatter("[%(levelname)s] %(asctime)s - %(name)s: %(message)s"))
+    logger.addHandler(handler)
+logger.setLevel(logging.INFO)
 
 try:
     from statsmodels.tsa.holtwinters import ExponentialSmoothing
@@ -13,6 +21,8 @@ except ImportError:
     HAS_STATSMODELS = False
 
 MODEL_VERSION = "forecast-v1.0"
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DEFAULT_REPORT_PATH = os.path.join(BASE_DIR, "reports", "forecast_evaluation.md")
 
 
 def next_month_str(current_month: str, offset: int = 1) -> str:
@@ -313,7 +323,17 @@ def run_backtest_evaluation(
         LagLinearRegression(max_lags=3),
     ]
 
-    if HAS_STATSMODELS and train_size >= 6:
+    # Log whether Holt-Winters is included or skipped
+    if not HAS_STATSMODELS:
+        logger.warning("Holt-Winters model skipped: 'statsmodels' package is not installed or unavailable.")
+    elif train_size < 6:
+        logger.info(
+            f"Holt-Winters model skipped: insufficient training history ({train_size} months available, minimum 6 required)."
+        )
+    else:
+        logger.info(
+            f"Holt-Winters model included in candidate evaluation (training on {train_size} months, test holdout {test_size} months)."
+        )
         candidates.append(HoltWintersModel())
 
     candidate_metrics: Dict[str, Dict[str, float]] = {}
@@ -337,8 +357,14 @@ def run_backtest_evaluation(
             if mae < best_mae:
                 best_mae = mae
                 best_model_name = model.name
-        except Exception:
+        except Exception as exc:
+            logger.debug(f"Candidate model '{model.name}' fit/evaluation failed: {exc}")
             continue
+
+    logger.info(
+        f"Forecasting model selection finished. Winning model: '{best_model_name}' "
+        f"(MAE: {best_mae:.2f}, holdout test size: {test_size} months)."
+    )
 
     warning = None
     if n < 6:
@@ -455,12 +481,14 @@ def predict_spending_forecast(
 
 def generate_evaluation_report(
     eval_series: Optional[List[Dict[str, Any]]] = None,
-    output_path: str = "reports/forecast_evaluation.md"
+    output_path: Optional[str] = None,
 ) -> str:
     """
     Backtests models on a 14+ month representative financial dataset,
     evaluates MAE, RMSE, MAPE, and writes a comprehensive report to markdown.
     """
+    if output_path is None:
+        output_path = DEFAULT_REPORT_PATH
     if eval_series is None or len(eval_series) < 6:
         # Realistic 16-month benchmark series (₹30,000 - ₹55,000 seasonal pattern)
         eval_series = [
@@ -519,7 +547,7 @@ To avoid data leakage, models are evaluated on a **time-ordered holdout split**:
 
 ## 3. Projected 3-Month Out-of-Sample Forecast
 
-The winning model (**{best_name}**) was retrained on all {len(eval_series)} months to generate next-quarter expenditure projections with 95% confidence intervals ($\pm 1.96 \cdot \\text{{SE}}$):
+The winning model (**{best_name}**) was retrained on all {len(eval_series)} months to generate next-quarter expenditure projections with 95% confidence intervals ($\\pm 1.96 \\cdot \\text{{SE}}$):
 
 | Month | Predicted Expense | Lower Bound (95%) | Upper Bound (95%) | Confidence Level |
 | :---: | :---: | :---: | :---: | :---: |
@@ -541,3 +569,8 @@ The winning model (**{best_name}**) was retrained on all {len(eval_series)} mont
         f.write(report_md)
 
     return report_md
+
+
+if __name__ == "__main__":
+    generate_evaluation_report()
+
