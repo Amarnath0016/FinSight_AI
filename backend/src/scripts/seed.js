@@ -150,98 +150,110 @@ const sampleTransactions = [
   { title: "Dinner Outing", amount: 1850, type: "expense", category: "Food", merchant: "The Olive Bistro", date: "2026-10-24" },
 ];
 
+async function seedDemoData({ onlyIfMissing = false } = {}) {
+  // 1. Find or create demo user
+  let user = await User.findOne({ email: DEMO_USER.email });
+  if (onlyIfMissing && user) {
+    return { skipped: true, user };
+  }
+
+  if (!user) {
+    console.log(`Creating demo user: ${DEMO_USER.email}`);
+    user = await User.create(DEMO_USER);
+    console.log(`Demo user created with ID: ${user._id}`);
+  } else {
+    console.log(`Existing demo user found with ID: ${user._id}`);
+    user.name = DEMO_USER.name;
+    user.password = DEMO_USER.password;
+    user.role = DEMO_USER.role;
+    await user.save();
+  }
+
+  // 2. Assign any unassigned legacy transactions to demo user
+  const updatedLegacy = await Transaction.updateMany(
+    { userId: { $exists: false } },
+    { $set: { userId: user._id } }
+  );
+  if (updatedLegacy.modifiedCount > 0) {
+    console.log(`Updated ${updatedLegacy.modifiedCount} legacy transactions with demo userId.`);
+  }
+
+  // 3. Clear existing transactions for demo user to avoid duplicate stacking
+  await Transaction.deleteMany({ userId: user._id });
+  console.log("Cleared prior demo transactions to prevent duplicate accumulation.");
+
+  // 4. Attach demo userId to all sample transactions
+  const userTransactions = sampleTransactions.map((tx) => ({
+    ...tx,
+    userId: user._id,
+  }));
+
+  const result = await Transaction.insertMany(userTransactions);
+  console.log(`Successfully seeded ${result.length} user-scoped synthetic transactions.`);
+
+  // 5. Seed initial sample FinancialProfile, HealthScore, and ModelResult for demo user
+  await Promise.all([
+    FinancialProfile.deleteMany({ userId: user._id }),
+    HealthScore.deleteMany({ userId: user._id }),
+    ModelResult.deleteMany({ userId: user._id }),
+  ]);
+
+  await FinancialProfile.create({
+    userId: user._id,
+    period: "2026-10",
+    features: {
+      totalIncome: 90000,
+      totalExpense: 33600,
+      totalDebt: 8500,
+      savingsRate: 0.53,
+      discretionaryRatio: 0.28,
+      topCategory: "Housing",
+    },
+    calculatedAt: new Date(),
+  });
+
+  await HealthScore.create({
+    userId: user._id,
+    totalScore: 84,
+    components: [
+      { name: "Savings Rate", score: 35, maxScore: 40, weight: 0.4, insight: "Strong 53% savings cushion" },
+      { name: "Debt-to-Income", score: 25, maxScore: 30, weight: 0.3, insight: "Manageable EMI payments" },
+      { name: "Expense Pacing", score: 24, maxScore: 30, weight: 0.3, insight: "Spending on track within budget" },
+    ],
+    formulaVersion: "1.0",
+    explanation: "Overall financial health is Excellent with strong cash reserves.",
+    createdAt: new Date(),
+  });
+
+  await ModelResult.create({
+    userId: user._id,
+    type: "spending_segmentation",
+    output: {
+      cluster: 2,
+      segmentLabel: "Disciplined Saver & Investor",
+      confidence: 0.94,
+      recommendedActions: ["Maintain emergency buffer", "Consider index funds for surplus"],
+    },
+    modelVersion: "1.0",
+    createdAt: new Date(),
+  });
+
+  console.log("Seeded initial FinancialProfile, HealthScore, and ModelResult records.");
+
+  const userCount = await Transaction.countDocuments({ userId: user._id });
+  console.log(`Total transactions for ${DEMO_USER.email}: ${userCount}`);
+  console.log("\nDemo Credentials:");
+  console.log(`  Email:    ${DEMO_USER.email}`);
+  console.log(`  Password: ${DEMO_USER.password}\n`);
+
+  return { skipped: false, user };
+}
+
 async function seedData() {
   try {
     console.log("Connecting to MongoDB to seed user and transaction data...");
     await connectDB();
-
-    // 1. Find or create demo user
-    let user = await User.findOne({ email: DEMO_USER.email });
-    if (!user) {
-      console.log(`Creating demo user: ${DEMO_USER.email}`);
-      user = await User.create(DEMO_USER);
-      console.log(`Demo user created with ID: ${user._id}`);
-    } else {
-      console.log(`Existing demo user found with ID: ${user._id}`);
-    }
-
-    // 2. Assign any unassigned legacy transactions to demo user
-    const updatedLegacy = await Transaction.updateMany(
-      { userId: { $exists: false } },
-      { $set: { userId: user._id } }
-    );
-    if (updatedLegacy.modifiedCount > 0) {
-      console.log(`Updated ${updatedLegacy.modifiedCount} legacy transactions with demo userId.`);
-    }
-
-    // 3. Clear existing transactions for demo user to avoid duplicate stacking
-    await Transaction.deleteMany({ userId: user._id });
-    console.log("Cleared prior demo transactions to prevent duplicate accumulation.");
-
-    // 4. Attach demo userId to all sample transactions
-    const userTransactions = sampleTransactions.map((tx) => ({
-      ...tx,
-      userId: user._id,
-    }));
-
-    const result = await Transaction.insertMany(userTransactions);
-    console.log(`Successfully seeded ${result.length} user-scoped synthetic transactions.`);
-
-    // 5. Seed initial sample FinancialProfile, HealthScore, and ModelResult for demo user
-    await Promise.all([
-      FinancialProfile.deleteMany({ userId: user._id }),
-      HealthScore.deleteMany({ userId: user._id }),
-      ModelResult.deleteMany({ userId: user._id }),
-    ]);
-
-    await FinancialProfile.create({
-      userId: user._id,
-      period: "2026-10",
-      features: {
-        totalIncome: 90000,
-        totalExpense: 33600,
-        totalDebt: 8500,
-        savingsRate: 0.53,
-        discretionaryRatio: 0.28,
-        topCategory: "Housing",
-      },
-      calculatedAt: new Date(),
-    });
-
-    await HealthScore.create({
-      userId: user._id,
-      totalScore: 84,
-      components: [
-        { name: "Savings Rate", score: 35, maxScore: 40, weight: 0.4, insight: "Strong 53% savings cushion" },
-        { name: "Debt-to-Income", score: 25, maxScore: 30, weight: 0.3, insight: "Manageable EMI payments" },
-        { name: "Expense Pacing", score: 24, maxScore: 30, weight: 0.3, insight: "Spending on track within budget" },
-      ],
-      formulaVersion: "1.0",
-      explanation: "Overall financial health is Excellent with strong cash reserves.",
-      createdAt: new Date(),
-    });
-
-    await ModelResult.create({
-      userId: user._id,
-      type: "spending_segmentation",
-      output: {
-        cluster: 2,
-        segmentLabel: "Disciplined Saver & Investor",
-        confidence: 0.94,
-        recommendedActions: ["Maintain emergency buffer", "Consider index funds for surplus"],
-      },
-      modelVersion: "1.0",
-      createdAt: new Date(),
-    });
-
-    console.log("Seeded initial FinancialProfile, HealthScore, and ModelResult records.");
-
-    const userCount = await Transaction.countDocuments({ userId: user._id });
-    console.log(`Total transactions for ${DEMO_USER.email}: ${userCount}`);
-    console.log("\nDemo Credentials:");
-    console.log(`  Email:    ${DEMO_USER.email}`);
-    console.log(`  Password: ${DEMO_USER.password}\n`);
-
+    await seedDemoData({ onlyIfMissing: false });
     process.exit(0);
   } catch (error) {
     console.error("Seeding failed:", error.message);
@@ -249,4 +261,11 @@ async function seedData() {
   }
 }
 
-seedData();
+if (require.main === module) {
+  seedData();
+}
+
+module.exports = {
+  DEMO_USER,
+  seedDemoData,
+};

@@ -1526,3 +1526,16 @@
     page-break-inside: avoid;
   }
 }
+
+.whatif-main-grid {
+  display: grid;
+  grid-template-columns: 360px 1fr;
+  gap: 24px;
+  align-items: stretch;
+}
+
+@media (max-width: 1024px) {
+  .whatif-main-grid {
+    grid-template-columns: 1fr;
+  }
+}

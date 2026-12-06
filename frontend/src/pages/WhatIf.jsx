@@ -578,7 +578,88 @@ function WhatIf() {
               <p>Loading historical financial baseline...</p>
             </div>
           ) : (
-            <div style={{ display: "grid", gridTemplateColumns: "360px 1fr", gap: "24px" }}>
+            <>
+              {/* Top Delta Metric Summary Cards */}
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))", gap: "12px", marginBottom: "24px" }}>
+                {/* Monthly Income Card */}
+                <div className="stat-card">
+                  <span className="stat-label">MONTHLY INCOME</span>
+                  <strong className="stat-value">{formatCurrency(simulated?.monthlyIncome)}</strong>
+                  <div style={{ fontSize: "12px", marginTop: "4px" }}>
+                    <span className="muted">Base: {formatCurrency(baseline?.monthlyIncome)} </span>
+                    {deltas?.income !== 0 && (
+                      <span style={{ color: deltas?.income > 0 ? "#34d399" : "#f87171", fontWeight: 600 }}>
+                        ({deltas?.income > 0 ? `+${formatCurrency(deltas?.income)}` : `-${formatCurrency(Math.abs(deltas?.income))}`})
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                {/* Monthly Expenses Card */}
+                <div className="stat-card">
+                  <span className="stat-label">MONTHLY EXPENSES</span>
+                  <strong className="stat-value">{formatCurrency(simulated?.monthlyExpenses)}</strong>
+                  <div style={{ fontSize: "12px", marginTop: "4px" }}>
+                    <span className="muted">Base: {formatCurrency(baseline?.monthlyExpenses)} </span>
+                    {deltas?.expenses !== 0 && (
+                      <span style={{ color: deltas?.expenses < 0 ? "#34d399" : "#f87171", fontWeight: 600 }}>
+                        ({deltas?.expenses < 0 ? `Saves ${formatCurrency(Math.abs(deltas?.expenses))}` : `+${formatCurrency(deltas?.expenses)}`})
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                {/* Net Monthly Savings Card */}
+                <div className="stat-card">
+                  <span className="stat-label">NET MONTHLY SURPLUS</span>
+                  <strong
+                    className="stat-value"
+                    style={{ color: simulated?.monthlySavings >= 0 ? "#34d399" : "#f87171" }}
+                  >
+                    {formatCurrency(simulated?.monthlySavings)}
+                  </strong>
+                  <div style={{ fontSize: "12px", marginTop: "4px" }}>
+                    <span className="muted">Rate: {simulated?.savingsRate}% </span>
+                    {deltas?.savingsRate !== 0 && (
+                      <span style={{ color: deltas?.savingsRate > 0 ? "#34d399" : "#f87171", fontWeight: 600 }}>
+                        ({deltas?.savingsRate > 0 ? `+${deltas?.savingsRate}%` : `${deltas?.savingsRate}%`})
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                {/* Health Score Card */}
+                <div className="stat-card">
+                  <span className="stat-label">HEALTH SCORE</span>
+                  <strong className="stat-value" style={{ color: "#60a5fa" }}>
+                    {simulated?.health?.score ?? "—"}/100
+                  </strong>
+                  <div style={{ fontSize: "12px", marginTop: "4px" }}>
+                    <span className="muted">Base: {baseline?.health?.score ?? "—"} </span>
+                    {deltas?.score !== null && deltas?.score !== 0 && (
+                      <span style={{ color: deltas?.score > 0 ? "#34d399" : "#f87171", fontWeight: 600 }}>
+                        ({deltas?.score > 0 ? `+${deltas?.score} pts` : `${deltas?.score} pts`})
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                {/* Annual Impact Card */}
+                <div className="stat-card">
+                  <span className="stat-label">1-YEAR SURPLUS GAIN</span>
+                  <strong
+                    className="stat-value"
+                    style={{ color: deltas?.annualSavings >= 0 ? "#34d399" : "#f87171" }}
+                  >
+                    {deltas?.annualSavings >= 0 ? `+${formatCurrency(deltas?.annualSavings)}` : `-${formatCurrency(Math.abs(deltas?.annualSavings))}`}
+                  </strong>
+                  <div style={{ fontSize: "12px", marginTop: "4px" }}>
+                    <span className="muted">Annual projection</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="whatif-main-grid">
               {/* Left Column: Interactive Adjustment Controls */}
               <div style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
                 {/* Income Adjustment Card */}
@@ -653,7 +734,7 @@ function WhatIf() {
                 </div>
 
                 {/* Category Reductions Card */}
-                <div className="card" style={{ padding: "20px" }}>
+                <div className="card" style={{ padding: "20px", flex: 1, display: "flex", flexDirection: "column" }}>
                   <h3 style={{ fontSize: "16px", marginBottom: "8px", color: "#f1f5fb" }}>
                     2. Category Spending Adjustments
                   </h3>
@@ -664,7 +745,7 @@ function WhatIf() {
                   {categoryComparison.length === 0 ? (
                     <p style={{ fontSize: "13px", color: "#94a3b8" }}>No expense categories recorded yet.</p>
                   ) : (
-                    <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+                    <div style={{ display: "flex", flexDirection: "column", gap: "16px", maxHeight: "340px", overflowY: "auto", paddingRight: "6px" }}>
                       {categoryComparison.map((cat) => {
                         const pct = categoryAdjustments[cat.category] || 0;
                         const isCut = pct < 0;
@@ -775,87 +856,7 @@ function WhatIf() {
               </div>
 
               {/* Right Column: Dynamic Simulation Results & Charts */}
-              <div style={{ display: "flex", flexDirection: "column", gap: "24px" }}>
-                {/* Delta Metric Summary Cards */}
-                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: "12px" }}>
-                  {/* Monthly Income Card */}
-                  <div className="stat-card">
-                    <span className="stat-label">MONTHLY INCOME</span>
-                    <strong className="stat-value">{formatCurrency(simulated?.monthlyIncome)}</strong>
-                    <div style={{ fontSize: "12px", marginTop: "4px" }}>
-                      <span className="muted">Base: {formatCurrency(baseline?.monthlyIncome)} </span>
-                      {deltas?.income !== 0 && (
-                        <span style={{ color: deltas?.income > 0 ? "#34d399" : "#f87171", fontWeight: 600 }}>
-                          ({deltas?.income > 0 ? `+${formatCurrency(deltas?.income)}` : `-${formatCurrency(Math.abs(deltas?.income))}`})
-                        </span>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Monthly Expenses Card */}
-                  <div className="stat-card">
-                    <span className="stat-label">MONTHLY EXPENSES</span>
-                    <strong className="stat-value">{formatCurrency(simulated?.monthlyExpenses)}</strong>
-                    <div style={{ fontSize: "12px", marginTop: "4px" }}>
-                      <span className="muted">Base: {formatCurrency(baseline?.monthlyExpenses)} </span>
-                      {deltas?.expenses !== 0 && (
-                        <span style={{ color: deltas?.expenses < 0 ? "#34d399" : "#f87171", fontWeight: 600 }}>
-                          ({deltas?.expenses < 0 ? `Saves ${formatCurrency(Math.abs(deltas?.expenses))}` : `+${formatCurrency(deltas?.expenses)}`})
-                        </span>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Net Monthly Savings Card */}
-                  <div className="stat-card">
-                    <span className="stat-label">NET MONTHLY SURPLUS</span>
-                    <strong
-                      className="stat-value"
-                      style={{ color: simulated?.monthlySavings >= 0 ? "#34d399" : "#f87171" }}
-                    >
-                      {formatCurrency(simulated?.monthlySavings)}
-                    </strong>
-                    <div style={{ fontSize: "12px", marginTop: "4px" }}>
-                      <span className="muted">Rate: {simulated?.savingsRate}% </span>
-                      {deltas?.savingsRate !== 0 && (
-                        <span style={{ color: deltas?.savingsRate > 0 ? "#34d399" : "#f87171", fontWeight: 600 }}>
-                          ({deltas?.savingsRate > 0 ? `+${deltas?.savingsRate}%` : `${deltas?.savingsRate}%`})
-                        </span>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Health Score Card */}
-                  <div className="stat-card">
-                    <span className="stat-label">HEALTH SCORE</span>
-                    <strong className="stat-value" style={{ color: "#60a5fa" }}>
-                      {simulated?.health?.score ?? "—"}/100
-                    </strong>
-                    <div style={{ fontSize: "12px", marginTop: "4px" }}>
-                      <span className="muted">Base: {baseline?.health?.score ?? "—"} </span>
-                      {deltas?.score !== null && deltas?.score !== 0 && (
-                        <span style={{ color: deltas?.score > 0 ? "#34d399" : "#f87171", fontWeight: 600 }}>
-                          ({deltas?.score > 0 ? `+${deltas?.score} pts` : `${deltas?.score} pts`})
-                        </span>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Annual Impact Card */}
-                  <div className="stat-card">
-                    <span className="stat-label">1-YEAR SURPLUS GAIN</span>
-                    <strong
-                      className="stat-value"
-                      style={{ color: deltas?.annualSavings >= 0 ? "#34d399" : "#f87171" }}
-                    >
-                      {deltas?.annualSavings >= 0 ? `+${formatCurrency(deltas?.annualSavings)}` : `-${formatCurrency(Math.abs(deltas?.annualSavings))}`}
-                    </strong>
-                    <div style={{ fontSize: "12px", marginTop: "4px" }}>
-                      <span className="muted">Annual projection</span>
-                    </div>
-                  </div>
-                </div>
-
+              <div style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
                 {/* Target Goal Timeline Banner */}
                 {goal && (
                   <div
@@ -898,7 +899,7 @@ function WhatIf() {
                 )}
 
                 {/* Visual Chart Comparison */}
-                <div className="card" style={{ padding: "20px" }}>
+                <div className="card" style={{ padding: "20px", flex: 1, display: "flex", flexDirection: "column" }}>
                   <h3 style={{ fontSize: "16px", marginBottom: "4px", color: "#f1f5fb" }}>
                     Baseline vs. Simulated Cash Flow
                   </h3>
@@ -906,7 +907,7 @@ function WhatIf() {
                     Visualizing how your income, expenses, and savings shift under this hypothetical scenario.
                   </p>
 
-                  <div style={{ width: "100%", height: 260 }}>
+                  <div style={{ width: "100%", flex: 1, minHeight: 240 }}>
                     <ResponsiveContainer width="100%" height="100%">
                       <BarChart data={comparisonChartData} margin={{ top: 10, right: 20, left: 10, bottom: 10 }}>
                         <CartesianGrid strokeDasharray="3 3" stroke="#1f2e46" />
@@ -1069,7 +1070,11 @@ function WhatIf() {
                     </div>
                   </div>
                 </div>
+              </div>
+            </div>
 
+            {/* Bottom Full-Width Insights, Cluster Persona & Saved Scenarios */}
+            <div style={{ display: "flex", flexDirection: "column", gap: "24px", marginTop: "24px" }}>
                 {/* Cluster Persona Comparison Chart */}
                 <div className="card" style={{ padding: "20px" }}>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "10px", marginBottom: "12px" }}>
@@ -1254,7 +1259,7 @@ function WhatIf() {
                   </div>
                 )}
               </div>
-            </div>
+            </>
           )}
 
           {/* Save Scenario Modal */}
