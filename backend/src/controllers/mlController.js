@@ -93,7 +93,7 @@ const getLatestUserRisk = asyncHandler(async (req, res) => {
     .sort({ createdAt: -1 })
     .lean();
 
-  if (latestResult) {
+  if (latestResult && latestResult.output?.source !== "heuristic-fallback") {
     return res.status(200).json({
       success: true,
       data: latestResult.output,
@@ -103,10 +103,20 @@ const getLatestUserRisk = asyncHandler(async (req, res) => {
     });
   }
 
-  // If no cached result exists yet, compute dynamically
+  // If no cached result exists yet, or cached result was an offline heuristic fallback, compute dynamically
   const transactions = await Transaction.find({ userId: req.user.id }).lean();
   const { riskInput } = extractRiskFeaturesFromTransactions(transactions);
   const mlOutput = await requestRiskClassification(riskInput);
+
+  if (latestResult && mlOutput.source === "heuristic-fallback") {
+    return res.status(200).json({
+      success: true,
+      data: latestResult.output,
+      modelVersion: latestResult.modelVersion,
+      createdAt: latestResult.createdAt,
+      isCached: true,
+    });
+  }
 
   const newStored = await ModelResult.create({
     userId: req.user.id,

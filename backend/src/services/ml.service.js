@@ -1,5 +1,10 @@
 const ML_SERVICE_URL = process.env.ML_SERVICE_URL || "http://127.0.0.1:8000";
-const ML_API_KEY = process.env.ML_API_KEY || process.env.ML_SERVICE_API_KEY || "";
+
+function getMlApiKey() {
+  const configured = (process.env.ML_API_KEY || process.env.ML_SERVICE_API_KEY || "").trim();
+  if (configured) return configured;
+  return process.env.NODE_ENV !== "production" ? "finsight-dev-test-key" : "";
+}
 
 const DISCRETIONARY_CATEGORIES = new Set([
   "entertainment",
@@ -100,7 +105,7 @@ async function requestMlSegmentation(features, customUrl) {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "X-API-Key": ML_API_KEY,
+          "X-API-Key": getMlApiKey(),
         },
         body: JSON.stringify({
           monthly_income: features.monthly_income,
@@ -161,7 +166,7 @@ async function requestPcaPoints(customUrl) {
         method: "GET",
         headers: {
           "Content-Type": "application/json",
-          "X-API-Key": ML_API_KEY,
+          "X-API-Key": getMlApiKey(),
         },
       },
       2,
@@ -200,7 +205,7 @@ async function requestRiskClassification(features, customUrl) {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "X-API-Key": ML_API_KEY,
+          "X-API-Key": getMlApiKey(),
         },
         body: JSON.stringify({
           savings_rate: features.savings_rate,
@@ -278,7 +283,7 @@ async function requestRiskModelInfo(customUrl) {
         method: "GET",
         headers: {
           "Content-Type": "application/json",
-          "X-API-Key": ML_API_KEY,
+          "X-API-Key": getMlApiKey(),
         },
       },
       2,
@@ -326,7 +331,7 @@ async function requestAnomalyDetection(transactions = [], customUrl) {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "X-API-Key": ML_API_KEY,
+          "X-API-Key": getMlApiKey(),
         },
         body: JSON.stringify({ transactions }),
       },
@@ -437,7 +442,7 @@ async function requestSpendingForecast(monthlySeries = [], customUrl) {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "X-API-Key": ML_API_KEY,
+          "X-API-Key": getMlApiKey(),
         },
         body: JSON.stringify({
           monthly_series: monthlySeries,
