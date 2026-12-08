@@ -21,6 +21,8 @@ vi.mock("../../hooks/useTheme", () => ({
 vi.mock("../../services/api", () => ({
   previewCsvUpload: vi.fn(),
   commitCsvUpload: vi.fn(),
+  loadDemoData: vi.fn().mockResolvedValue({ success: true, message: "Loaded 84 demo transactions." }),
+  clearDemoData: vi.fn().mockResolvedValue({ success: true, message: "Removed 84 demo transactions." }),
 }));
 
 describe("Upload Page & CSV Preview", () => {
@@ -168,6 +170,26 @@ describe("Upload Page & CSV Preview", () => {
       const sentTransactions = api.commitCsvUpload.mock.calls[0][0];
       expect(sentTransactions[1].category).toBe("Housing");
       expect(sentTransactions[1].categoryEdited).toBe(true);
+    });
+  });
+
+  it("loads and clears demo data from the Upload page", async () => {
+    render(
+      <MemoryRouter>
+        <Upload />
+      </MemoryRouter>
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /load demo data/i }));
+    await waitFor(() => {
+      expect(api.loadDemoData).toHaveBeenCalledTimes(1);
+      expect(screen.getByText(/loaded 84 demo transactions/i)).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /clear demo data/i }));
+    await waitFor(() => {
+      expect(api.clearDemoData).toHaveBeenCalledTimes(1);
+      expect(screen.getByText(/removed 84 demo transactions/i)).toBeInTheDocument();
     });
   });
 });

@@ -32,6 +32,9 @@ function extractExpressRoutes(expressApp) {
     "/api/scenarios",
     "/api/budgets",
     "/api/ml",
+    "/api/goals",
+    "/api/demo",
+    "/api/reports",
   ];
 
   const routes = [];

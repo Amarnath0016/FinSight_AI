@@ -17,6 +17,7 @@ import {
   checkBackendHealth,
   getTransactions,
   getHealthScore,
+  getHealthScoreHistory,
   updateTransaction,
   deleteTransaction,
   getUserSubscriptions,
@@ -24,12 +25,16 @@ import {
   getBudgets,
   saveBudget,
   deleteBudget,
+  loadDemoData,
+  clearDemoData,
+  downloadMonthlyReport,
 } from "../services/api";
 
 import Navbar from "../components/layout/Navbar";
 import Sidebar from "../components/layout/Sidebar";
 import StatCard from "../components/dashboard/StatCard";
 import ExpenseChart from "../components/dashboard/ExpenseChart";
+import HealthScoreTrendCard from "../components/dashboard/HealthScoreTrendCard";
 import AddTransactionForm from "../components/dashboard/AddTransactionForm";
 import SubscriptionsCard from "../components/dashboard/SubscriptionsCard";
 import BudgetPacingCard from "../components/dashboard/BudgetPacingCard";
@@ -72,6 +77,10 @@ function Dashboard() {
   const [budgetsList, setBudgetsList] = useState([]);
   const [isBudgetModalOpen, setIsBudgetModalOpen] = useState(false);
   const [apiHealthScore, setApiHealthScore] = useState(null);
+  const [healthHistory, setHealthHistory] = useState([]);
+  const [demoLoading, setDemoLoading] = useState(false);
+  const [reportMonth, setReportMonth] = useState(() => new Date().toISOString().slice(0, 7));
+  const [reportLoading, setReportLoading] = useState(false);
 
   const dateError =
     filters.startDate &&
@@ -104,11 +113,22 @@ function Dashboard() {
       setTransactions(txList);
       if (txList.length === 0) {
         setApiHealthScore({ hasData: false, score: null, transactionCount: 0, components: [] });
+        setHealthHistory([]);
         setSubscriptionsData(null);
         setBudgetPacingData(null);
         setSubscriptionsLoading(false);
         setBudgetPacingLoading(false);
       } else {
+        const months = Array.from(
+          new Set(
+            txList
+              .map((t) => (typeof t.date === "string" ? t.date.slice(0, 7) : ""))
+              .filter((m) => /^\d{4}-\d{2}$/.test(m))
+          )
+        ).sort();
+        if (months.length > 0 && !months.includes(reportMonth)) {
+          setReportMonth(months[months.length - 1]);
+        }
         loadSubscriptions();
         loadBudgetPacing();
         loadHealthScore();
@@ -126,8 +146,50 @@ function Dashboard() {
     try {
       const score = await getHealthScore();
       setApiHealthScore(score);
+      if (typeof getHealthScoreHistory === "function") {
+        const history = await getHealthScoreHistory().catch(() => []);
+        setHealthHistory(Array.isArray(history) ? history : []);
+      }
     } catch {
       // Fallback to local calculation if backend is unavailable
+    }
+  }
+
+  async function handleLoadDemo() {
+    setActionError("");
+    setDemoLoading(true);
+    try {
+      await loadDemoData();
+      await loadTransactions();
+    } catch (err) {
+      setActionError(err.message || "Could not load demo data.");
+    } finally {
+      setDemoLoading(false);
+    }
+  }
+
+  async function handleClearDemo() {
+    setActionError("");
+    setDemoLoading(true);
+    try {
+      await clearDemoData();
+      await loadTransactions();
+    } catch (err) {
+      setActionError(err.message || "Could not clear demo data.");
+    } finally {
+      setDemoLoading(false);
+    }
+  }
+
+  async function handleDownloadReport() {
+    setActionError("");
+    setReportLoading(true);
+    try {
+      await downloadMonthlyReport(reportMonth);
+    } catch (err) {
+      setActionError(err.message || "Could not download monthly report.");
+    } finally {
+      setReportLoading(false);
     }
   }
 
@@ -197,6 +259,7 @@ function Dashboard() {
   const categories = getUniqueCategories(transactions);
 
   const hasTransactions = transactions.length > 0;
+  const hasDemoData = transactions.some((tx) => Boolean(tx.isDemo));
   const hasHealthData =
     hasTransactions && apiHealthScore?.hasData !== false;
 
@@ -340,15 +403,38 @@ function Dashboard() {
             </div>
 
             <div style={{ display: "flex", gap: "10px", alignItems: "center", flexWrap: "wrap" }}>
-              <button
-                type="button"
-                className="secondary-btn no-print"
-                onClick={() => window.print()}
-                title="Print or save official financial report as PDF"
-              >
-                📄 Export Report (PDF)
-              </button>
-              <span className="demo-badge">LIVE DATA</span>
+              {hasTransactions && (
+                <>
+                  <input
+                    type="month"
+                    aria-label="Report month"
+                    value={reportMonth}
+                    onChange={(e) => setReportMonth(e.target.value)}
+                    className="no-print"
+                    style={{ padding: "6px 10px", borderRadius: "6px", border: "1px solid #2d3d54", background: "#0e1727", color: "#e2e8f0" }}
+                  />
+                  <button
+                    type="button"
+                    className="secondary-btn no-print"
+                    onClick={handleDownloadReport}
+                    disabled={reportLoading}
+                    title="Download server-generated PDF monthly report"
+                  >
+                    {reportLoading ? "Generating PDF..." : "Download report"}
+                  </button>
+                </>
+              )}
+              {hasDemoData && (
+                <button
+                  type="button"
+                  className="secondary-btn no-print"
+                  onClick={handleClearDemo}
+                  disabled={demoLoading}
+                >
+                  {demoLoading ? "Clearing..." : "Clear demo data"}
+                </button>
+              )}
+              <span className="demo-badge">{hasDemoData ? "DEMO DATA" : "LIVE DATA"}</span>
             </div>
           </div>
 
@@ -364,7 +450,16 @@ function Dashboard() {
               description="No data yet. Upload a bank statement CSV to see your financial health"
               actionLabel="Upload CSV"
               actionHref="/upload"
-            />
+            >
+              <button
+                type="button"
+                className="secondary-btn"
+                onClick={handleLoadDemo}
+                disabled={demoLoading}
+              >
+                {demoLoading ? "Loading demo data..." : "Load demo data"}
+              </button>
+            </EmptyState>
           )}
 
           {hasTransactions && (
@@ -388,6 +483,8 @@ function Dashboard() {
               </div>
 
               {financialHealth && <FinancialHealthCard result={financialHealth} />}
+
+              {hasHealthData && <HealthScoreTrendCard history={healthHistory} />}
 
               <section className="panel chart-panel">
                 <div className="panel-heading">

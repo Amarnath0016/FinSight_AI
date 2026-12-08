@@ -3,7 +3,7 @@ import { useNavigate, Link } from "react-router-dom";
 import Navbar from "../components/layout/Navbar";
 import Sidebar from "../components/layout/Sidebar";
 import ErrorBanner from "../components/ui/ErrorBanner";
-import { previewCsvUpload, commitCsvUpload } from "../services/api";
+import { previewCsvUpload, commitCsvUpload, loadDemoData, clearDemoData } from "../services/api";
 
 const CATEGORY_OPTIONS = [
   "Food",
@@ -67,6 +67,7 @@ function Upload() {
   const [error, setError] = useState("");
   const [previewData, setPreviewData] = useState(null);
   const [successMessage, setSuccessMessage] = useState("");
+  const [demoLoading, setDemoLoading] = useState(false);
 
   const navigate = useNavigate();
 
@@ -169,6 +170,37 @@ function Upload() {
     setSuccessMessage("");
   }
 
+  async function handleLoadDemo() {
+    setError("");
+    setSuccessMessage("");
+    setDemoLoading(true);
+    try {
+      const res = await loadDemoData();
+      setSuccessMessage(res.message || "Demo data loaded!");
+      setTimeout(() => {
+        navigate("/");
+      }, 1000);
+    } catch (err) {
+      setError(err.message || "Failed to load demo data.");
+    } finally {
+      setDemoLoading(false);
+    }
+  }
+
+  async function handleClearDemo() {
+    setError("");
+    setSuccessMessage("");
+    setDemoLoading(true);
+    try {
+      const res = await clearDemoData();
+      setSuccessMessage(res.message || "Demo data cleared.");
+    } catch (err) {
+      setError(err.message || "Failed to clear demo data.");
+    } finally {
+      setDemoLoading(false);
+    }
+  }
+
   const formatCurrency = (val) =>
     new Intl.NumberFormat("en-IN", {
       style: "currency",
@@ -200,9 +232,27 @@ function Upload() {
                 Upload your CSV transaction statement. Preview and validate records safely before saving to your database.
               </p>
             </div>
-            <Link to="/" className="secondary-btn" style={{ textDecoration: "none", alignSelf: "flex-start" }}>
-              ← Back to Dashboard
-            </Link>
+            <div style={{ display: "flex", gap: "10px", alignItems: "center", flexWrap: "wrap" }}>
+              <button
+                type="button"
+                className="secondary-btn"
+                onClick={handleLoadDemo}
+                disabled={demoLoading}
+              >
+                {demoLoading ? "Working..." : "Load demo data"}
+              </button>
+              <button
+                type="button"
+                className="secondary-btn"
+                onClick={handleClearDemo}
+                disabled={demoLoading}
+              >
+                Clear demo data
+              </button>
+              <Link to="/" className="secondary-btn" style={{ textDecoration: "none", alignSelf: "flex-start" }}>
+                ← Back to Dashboard
+              </Link>
+            </div>
           </div>
 
           {error && (

@@ -8,6 +8,7 @@ function Sidebar() {
     { path: "/transactions", icon: "⇄", label: "Transactions" },
     { path: "/spending", icon: "📊", label: "Spending Breakdown" },
     { path: "/what-if", icon: "∿", label: "What-If Simulator" },
+    { path: "/goals", icon: "🎯", label: "Goals" },
     { path: "/copilot", icon: "✧", label: "AI Copilot" },
     { path: "/clusters", icon: "✦", label: "Cluster Insights" },
     { path: "/risk", icon: "🛡️", label: "Risk & Anomalies" },

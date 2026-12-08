@@ -16,6 +16,7 @@ const ClusterInsights = lazy(() => import("./pages/ClusterInsights"));
 const RiskAnomalies = lazy(() => import("./pages/RiskAnomalies"));
 const Forecast = lazy(() => import("./pages/Forecast"));
 const Upload = lazy(() => import("./pages/Upload"));
+const Goals = lazy(() => import("./pages/Goals"));
 const Login = lazy(() => import("./pages/Login"));
 const Register = lazy(() => import("./pages/Register"));
 
@@ -99,6 +100,14 @@ function App() {
                   element={
                     <ProtectedRoute>
                       <Upload />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/goals"
+                  element={
+                    <ProtectedRoute>
+                      <Goals />
                     </ProtectedRoute>
                   }
                 />

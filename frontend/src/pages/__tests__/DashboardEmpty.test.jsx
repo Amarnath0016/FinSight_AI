@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import Dashboard from "../Dashboard";
 import * as api from "../../services/api";
@@ -29,6 +29,7 @@ vi.mock("../../services/api", () => ({
     improvementTips: [],
     transactionCount: 0,
   }),
+  getHealthScoreHistory: vi.fn().mockResolvedValue([]),
   getUserSubscriptions: vi.fn().mockResolvedValue({ subscriptions: [] }),
   getBudgetPacing: vi.fn().mockResolvedValue({ categories: [] }),
   getBudgets: vi.fn().mockResolvedValue([]),
@@ -36,6 +37,9 @@ vi.mock("../../services/api", () => ({
   deleteTransaction: vi.fn(),
   saveBudget: vi.fn(),
   deleteBudget: vi.fn(),
+  loadDemoData: vi.fn().mockResolvedValue({ success: true, insertedCount: 84 }),
+  clearDemoData: vi.fn().mockResolvedValue({ success: true, deletedCount: 84 }),
+  downloadMonthlyReport: vi.fn().mockResolvedValue(true),
 }));
 
 describe("Dashboard Page - Empty State & Data State", () => {
@@ -113,6 +117,73 @@ describe("Dashboard Page - Empty State & Data State", () => {
       expect(screen.getByText("97")).toBeInTheDocument();
       expect(screen.getByText("Excellent")).toBeInTheDocument();
       expect(screen.getByText(/total income/i)).toBeInTheDocument();
+    });
+  });
+
+  it("renders Health Score Trend with change summary when >= 2 snapshots exist, and triggers Download report & Load/Clear demo data", async () => {
+    api.getTransactions.mockResolvedValueOnce([]);
+    render(
+      <MemoryRouter>
+        <Dashboard />
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: /load demo data/i })).toBeInTheDocument();
+    });
+
+    api.getTransactions.mockResolvedValue([
+      {
+        _id: "tx-demo-1",
+        title: "Salary Credit",
+        amount: 120000,
+        type: "income",
+        category: "Salary",
+        date: "2026-10-01",
+        isDemo: true,
+      },
+    ]);
+    api.getHealthScore.mockResolvedValue({
+      hasData: true,
+      score: 88,
+      label: "Excellent",
+      formulaVersion: "2.0.0",
+      components: [{ key: "savings", name: "Savings Rate", score: 30, maxScore: 30, value: "70%" }],
+      improvementTips: [],
+      transactionCount: 1,
+    });
+    api.getHealthScoreHistory.mockResolvedValue([
+      {
+        _id: "h1",
+        totalScore: 74,
+        createdAt: "2026-10-01T00:00:00.000Z",
+        components: [{ key: "savings", name: "Savings Rate", score: 16, maxScore: 30 }],
+      },
+      {
+        _id: "h2",
+        totalScore: 88,
+        createdAt: "2026-10-15T00:00:00.000Z",
+        components: [{ key: "savings", name: "Savings Rate", score: 30, maxScore: 30 }],
+      },
+    ]);
+
+    fireEvent.click(screen.getByRole("button", { name: /load demo data/i }));
+
+    await waitFor(() => {
+      expect(api.loadDemoData).toHaveBeenCalledTimes(1);
+      expect(screen.getByText(/health score trend/i)).toBeInTheDocument();
+      expect(screen.getByText(/score changed from 74 to 88: biggest change was savings rate/i)).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /clear demo data/i })).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /download report/i }));
+    await waitFor(() => {
+      expect(api.downloadMonthlyReport).toHaveBeenCalledWith("2026-10");
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /clear demo data/i }));
+    await waitFor(() => {
+      expect(api.clearDemoData).toHaveBeenCalledTimes(1);
     });
   });
 });

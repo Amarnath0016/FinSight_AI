@@ -899,5 +899,138 @@ export async function getSpendingForecast() {
   return result;
 }
 
+// ----------------- Savings Goals API -----------------
+
+export async function getGoals() {
+  const response = await fetch(`${API_BASE_URL}/api/goals`, {
+    headers: getAuthHeaders(),
+  });
+
+  if (response.status === 401) {
+    clearStoredToken();
+    window.location.href = "/login";
+    throw new Error("Session expired. Please log in again.");
+  }
+
+  const result = await response.json();
+  if (!response.ok) {
+    throw new Error(result.message || `Failed to fetch goals: ${response.status}`);
+  }
+
+  return result;
+}
+
+export async function createGoal(goalData) {
+  const response = await fetch(`${API_BASE_URL}/api/goals`, {
+    method: "POST",
+    headers: getAuthHeaders(),
+    body: JSON.stringify(goalData),
+  });
+
+  const result = await response.json();
+  if (!response.ok) {
+    throw new Error(result.message || `Failed to create goal: ${response.status}`);
+  }
+
+  return result;
+}
+
+export async function updateGoal(id, goalData) {
+  const response = await fetch(`${API_BASE_URL}/api/goals/${id}`, {
+    method: "PUT",
+    headers: getAuthHeaders(),
+    body: JSON.stringify(goalData),
+  });
+
+  const result = await response.json();
+  if (!response.ok) {
+    throw new Error(result.message || `Failed to update goal: ${response.status}`);
+  }
+
+  return result;
+}
+
+export async function deleteGoal(id) {
+  const response = await fetch(`${API_BASE_URL}/api/goals/${id}`, {
+    method: "DELETE",
+    headers: getAuthHeaders(),
+  });
+
+  const result = await response.json();
+  if (!response.ok) {
+    throw new Error(result.message || `Failed to delete goal: ${response.status}`);
+  }
+
+  return result;
+}
+
+// ----------------- Demo Data API -----------------
+
+export async function loadDemoData() {
+  const response = await fetch(`${API_BASE_URL}/api/demo/load`, {
+    method: "POST",
+    headers: getAuthHeaders(),
+  });
+
+  const result = await response.json();
+  if (!response.ok) {
+    throw new Error(result.message || `Failed to load demo data: ${response.status}`);
+  }
+
+  return result;
+}
+
+export async function clearDemoData() {
+  const response = await fetch(`${API_BASE_URL}/api/demo`, {
+    method: "DELETE",
+    headers: getAuthHeaders(),
+  });
+
+  const result = await response.json();
+  if (!response.ok) {
+    throw new Error(result.message || `Failed to clear demo data: ${response.status}`);
+  }
+
+  return result;
+}
+
+// ----------------- Monthly PDF Report API -----------------
+
+export async function downloadMonthlyReport(month) {
+  const qs = month ? `?month=${encodeURIComponent(month)}` : "";
+  const token = getStoredToken();
+  const response = await fetch(`${API_BASE_URL}/api/reports/monthly${qs}`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+
+  if (response.status === 401) {
+    clearStoredToken();
+    window.location.href = "/login";
+    throw new Error("Session expired. Please log in again.");
+  }
+
+  if (!response.ok) {
+    let message = `Failed to download monthly report (${response.status})`;
+    try {
+      const errBody = await response.json();
+      if (errBody?.message) message = errBody.message;
+    } catch {
+      // ignore parse failure
+    }
+    throw new Error(message);
+  }
+
+  const blob = await response.blob();
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `finsight-report-${month || "monthly"}.pdf`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+  return true;
+}
+
 
 

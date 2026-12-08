@@ -17,6 +17,9 @@ const simulationRoutes = require("./routes/simulationRoutes");
 const scenarioRoutes = require("./routes/scenarioRoutes");
 const budgetRoutes = require("./routes/budgetRoutes");
 const mlRoutes = require("./routes/mlRoutes");
+const goalRoutes = require("./routes/goalRoutes");
+const demoRoutes = require("./routes/demoRoutes");
+const reportRoutes = require("./routes/reportRoutes");
 const notFound = require("./middleware/notFound.middleware");
 const errorHandler = require("./middleware/error.middleware");
 const fs = require("fs");
@@ -87,6 +90,9 @@ app.use("/api/simulate", simulationRoutes);
 app.use("/api/scenarios", scenarioRoutes);
 app.use("/api/budgets", budgetRoutes);
 app.use("/api/ml", mlRoutes);
+app.use("/api/goals", goalRoutes);
+app.use("/api/demo", demoRoutes);
+app.use("/api/reports", reportRoutes);
 
 // 404 handler for unmatched routes
 app.use(notFound);

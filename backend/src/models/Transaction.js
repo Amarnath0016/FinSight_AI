@@ -80,6 +80,11 @@ const transactionSchema = new mongoose.Schema(
       trim: true,
       default: "",
     },
+    isDemo: {
+      type: Boolean,
+      default: false,
+      index: true,
+    },
   },
   {
     timestamps: true,

@@ -36,6 +36,12 @@ tags:
     description: What-If scenario simulations, EMI affordability checks, and budget planning
   - name: Budgets
     description: Category monthly budget thresholds and pacing tracking
+  - name: Goals
+    description: Savings goals CRUD and surplus-based completion projections
+  - name: Demo
+    description: Load and clear isolated 6-month demo transactions
+  - name: Reports
+    description: Server-generated monthly PDF financial reports
 
 paths:
   /:
@@ -1288,6 +1294,122 @@ paths:
                   message:
                     type: string
                     example: Budget removed successfully
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/goals:
+    get:
+      tags: [Goals]
+      summary: List user savings goals with surplus-based pace status
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: User savings goals and surplus metrics
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    post:
+      tags: [Goals]
+      summary: Create a new savings goal
+      security:
+        - BearerAuth: []
+      responses:
+        "201":
+          description: Goal created
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/goals/{id}:
+    put:
+      tags: [Goals]
+      summary: Update an existing savings goal (owner-only)
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Goal updated
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    delete:
+      tags: [Goals]
+      summary: Delete a savings goal (owner-only)
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Goal deleted
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/demo/load:
+    post:
+      tags: [Demo]
+      summary: Load 6-month demo transaction set for the current user
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Demo transactions loaded
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/demo:
+    delete:
+      tags: [Demo]
+      summary: Clear demo transactions for the current user
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Demo transactions cleared
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/reports/monthly:
+    get:
+      tags: [Reports]
+      summary: Download monthly financial summary as a PDF file
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: query
+          name: month
+          required: false
+          schema:
+            type: string
+            example: "2026-10"
+      responses:
+        "200":
+          description: Generated PDF report file
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
