@@ -1,8 +1,10 @@
 const mongoose = require("mongoose");
 const Transaction = require("../models/Transaction");
+const UserCategoryRule = require("../models/UserCategoryRule");
 const ApiError = require("../utils/ApiError");
 const asyncHandler = require("../utils/asyncHandler");
-const { transactionSchema } = require("../validators/transaction.validator");
+const { transactionSchema, updateTransactionSchema } = require("../validators/transaction.validator");
+const { normalizeMerchantKey } = require("../services/csv.service");
 const { invalidateUserDerivedData } = require("../services/derivedDataCache.service");
 
 // Helper function backed by Zod schema for test and backward compatibility
@@ -147,16 +149,34 @@ const updateTransaction = asyncHandler(async (req, res) => {
     throw ApiError.badRequest("Invalid transaction ID");
   }
 
-  const parseResult = transactionSchema.safeParse(req.body);
+  const parseResult = updateTransactionSchema.safeParse(req.body);
   if (!parseResult.success) {
     const issues = parseResult.error.issues || [];
     const errorMsg = issues.map((e) => e.message).join("; ");
     throw ApiError.badRequest(`Please provide valid transaction details: ${errorMsg}`);
   }
 
+  const existing = await Transaction.findOne({
+    _id: req.params.id,
+    userId: req.user.id,
+  }).lean();
+
+  if (!existing) {
+    throw ApiError.notFound("Transaction not found");
+  }
+
+  const { applyToSimilar, ...updateFields } = parseResult.data;
+  const categoryChanged =
+    String(existing.category || "").trim() !== String(updateFields.category || "").trim();
+
+  if (categoryChanged) {
+    updateFields.categorySource = "user_rule";
+    updateFields.categoryConfidence = 1;
+  }
+
   const transaction = await Transaction.findOneAndUpdate(
     { _id: req.params.id, userId: req.user.id },
-    parseResult.data,
+    updateFields,
     {
       returnDocument: "after",
       runValidators: true,
@@ -167,11 +187,52 @@ const updateTransaction = asyncHandler(async (req, res) => {
     throw ApiError.notFound("Transaction not found");
   }
 
+  let updatedSimilarCount = 0;
+
+  if (categoryChanged || applyToSimilar) {
+    const merchantKey = normalizeMerchantKey(transaction.merchant, transaction.title);
+    if (merchantKey) {
+      await UserCategoryRule.findOneAndUpdate(
+        { userId: req.user.id, merchantKey },
+        { $set: { category: transaction.category } },
+        { upsert: true, returnDocument: "after" }
+      );
+
+      if (applyToSimilar) {
+        const others = await Transaction.find({
+          userId: req.user.id,
+          _id: { $ne: transaction._id },
+        })
+          .select("_id merchant title")
+          .lean();
+
+        const matchingIds = others
+          .filter((tx) => normalizeMerchantKey(tx.merchant, tx.title) === merchantKey)
+          .map((tx) => tx._id);
+
+        if (matchingIds.length > 0) {
+          const bulkRes = await Transaction.updateMany(
+            { _id: { $in: matchingIds }, userId: req.user.id },
+            {
+              $set: {
+                category: transaction.category,
+                categorySource: "user_rule",
+                categoryConfidence: 1,
+              },
+            }
+          );
+          updatedSimilarCount = bulkRes.modifiedCount ?? matchingIds.length;
+        }
+      }
+    }
+  }
+
   await invalidateUserDerivedData(req.user.id);
 
   return res.status(200).json({
     success: true,
     data: transaction,
+    updatedSimilarCount,
   });
 });
 

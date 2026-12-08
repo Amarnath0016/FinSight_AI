@@ -15,6 +15,9 @@ RISK_MODEL_PATH = os.path.join(MODELS_DIR, "risk_model.joblib")
 RISK_SCALER_PATH = os.path.join(MODELS_DIR, "risk_scaler.joblib")
 RISK_META_PATH = os.path.join(MODELS_DIR, "risk_metadata.json")
 
+CATEGORIZER_MODEL_PATH = os.path.join(MODELS_DIR, "categorizer_model.joblib")
+CATEGORIZER_META_PATH = os.path.join(MODELS_DIR, "categorizer_metadata.json")
+
 # In-memory cached artifacts singleton
 _cached_model: Optional[Any] = None
 _cached_scaler: Optional[Any] = None
@@ -25,6 +28,9 @@ _cached_risk_model: Optional[Any] = None
 _cached_risk_scaler: Optional[Any] = None
 _cached_risk_metadata: Optional[Dict[str, Any]] = None
 
+_cached_categorizer_model: Optional[Any] = None
+_cached_categorizer_metadata: Optional[Dict[str, Any]] = None
+
 
 def load_artifacts(force_reload: bool = False) -> Dict[str, Any]:
     """
@@ -33,6 +39,7 @@ def load_artifacts(force_reload: bool = False) -> Dict[str, Any]:
     """
     global _cached_model, _cached_scaler, _cached_pca, _cached_metadata
     global _cached_risk_model, _cached_risk_scaler, _cached_risk_metadata
+    global _cached_categorizer_model, _cached_categorizer_metadata
 
     if force_reload or _cached_model is None:
         if os.path.exists(MODEL_PATH):
@@ -79,6 +86,20 @@ def load_artifacts(force_reload: bool = False) -> Dict[str, Any]:
         else:
             _cached_risk_metadata = None
 
+    # Load Transaction Categorizer artifacts
+    if force_reload or _cached_categorizer_model is None:
+        if os.path.exists(CATEGORIZER_MODEL_PATH):
+            _cached_categorizer_model = joblib.load(CATEGORIZER_MODEL_PATH)
+        else:
+            _cached_categorizer_model = None
+
+    if force_reload or _cached_categorizer_metadata is None:
+        if os.path.exists(CATEGORIZER_META_PATH):
+            with open(CATEGORIZER_META_PATH, "r") as f:
+                _cached_categorizer_metadata = json.load(f)
+        else:
+            _cached_categorizer_metadata = None
+
     return {
         "model": _cached_model,
         "scaler": _cached_scaler,
@@ -87,6 +108,8 @@ def load_artifacts(force_reload: bool = False) -> Dict[str, Any]:
         "risk_model": _cached_risk_model,
         "risk_scaler": _cached_risk_scaler,
         "risk_metadata": _cached_risk_metadata,
+        "categorizer_model": _cached_categorizer_model,
+        "categorizer_metadata": _cached_categorizer_metadata,
         "is_ready": (
             _cached_model is not None
             and _cached_scaler is not None
@@ -94,6 +117,7 @@ def load_artifacts(force_reload: bool = False) -> Dict[str, Any]:
         ),
         "version": (_cached_metadata or {}).get("model_version", "unknown"),
         "risk_version": (_cached_risk_metadata or {}).get("model_version", "unknown"),
+        "categorizer_version": (_cached_categorizer_metadata or {}).get("model_version", "unknown"),
     }
 
 
@@ -137,3 +161,15 @@ def get_risk_metadata() -> Optional[Dict[str, Any]]:
     if _cached_risk_metadata is None:
         load_artifacts()
     return _cached_risk_metadata
+
+
+def get_categorizer_model() -> Optional[Any]:
+    if _cached_categorizer_model is None:
+        load_artifacts()
+    return _cached_categorizer_model
+
+
+def get_categorizer_metadata() -> Optional[Dict[str, Any]]:
+    if _cached_categorizer_metadata is None:
+        load_artifacts()
+    return _cached_categorizer_metadata

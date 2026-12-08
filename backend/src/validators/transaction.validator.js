@@ -31,6 +31,20 @@ const transactionSchema = z.object({
     .max(150, "Merchant cannot exceed 150 characters")
     .optional()
     .default(""),
+  rawDescription: z
+    .string()
+    .trim()
+    .max(500, "Raw description cannot exceed 500 characters")
+    .optional(),
+  categorySource: z
+    .enum(["csv", "user_rule", "rule", "ml", "default"])
+    .optional(),
+  categoryConfidence: z
+    .number()
+    .min(0)
+    .max(1)
+    .nullable()
+    .optional(),
   date: z
     .string({ required_error: "Date is required" })
     .regex(dateRegex, "Date must be in format YYYY-MM-DD")
@@ -42,6 +56,11 @@ const transactionSchema = z.object({
     }, "Date must be a valid calendar date"),
 });
 
+const updateTransactionSchema = transactionSchema.extend({
+  applyToSimilar: z.boolean().optional(),
+});
+
 module.exports = {
   transactionSchema,
+  updateTransactionSchema,
 };

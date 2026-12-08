@@ -2,6 +2,27 @@
 import { useState } from "react";
 import { createTransaction } from "../../services/api";
 
+const CATEGORY_SUGGESTIONS = [
+  "Food",
+  "Groceries",
+  "Transportation",
+  "Entertainment",
+  "Utilities",
+  "Housing",
+  "Shopping",
+  "Healthcare",
+  "Loans",
+  "Travel",
+  "Education",
+  "Insurance",
+  "Cash",
+  "Investments",
+  "Salary",
+  "Freelance",
+  "Interest",
+  "Other",
+];
+
 function AddTransactionForm({ onTransactionAdded }) {
   const [form, setForm] = useState({
     title: "",
@@ -134,12 +155,18 @@ function AddTransactionForm({ onTransactionAdded }) {
           Category
           <input
             name="category"
+            list="add-tx-category-suggestions"
             value={form.category}
             onChange={handleChange}
             placeholder="e.g. Education"
             maxLength={60}
             required
           />
+          <datalist id="add-tx-category-suggestions">
+            {CATEGORY_SUGGESTIONS.map((cat) => (
+              <option key={cat} value={cat} />
+            ))}
+          </datalist>
         </label>
 
         <label>

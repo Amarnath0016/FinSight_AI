@@ -5,6 +5,60 @@ import Sidebar from "../components/layout/Sidebar";
 import ErrorBanner from "../components/ui/ErrorBanner";
 import { previewCsvUpload, commitCsvUpload } from "../services/api";
 
+const CATEGORY_OPTIONS = [
+  "Food",
+  "Groceries",
+  "Transportation",
+  "Entertainment",
+  "Utilities",
+  "Housing",
+  "Shopping",
+  "Healthcare",
+  "Loans",
+  "Travel",
+  "Education",
+  "Insurance",
+  "Cash",
+  "Investments",
+  "Salary",
+  "Freelance",
+  "Interest",
+  "Other",
+  "Uncategorized",
+];
+
+const FORMAT_LABELS = {
+  "debit-credit-columns": "Detected: separate debit/credit columns",
+  "signed-amount": "Detected: single signed amount column",
+  "dr-cr-indicator": "Detected: amount with Dr/Cr indicator column",
+  template: "Detected: standard template format",
+};
+
+const SOURCE_TOOLTIPS = {
+  user_rule: "Auto-categorized from your saved rule",
+  rule: "Auto-categorized via keyword rule",
+  ml: "Auto-categorized via ML model",
+};
+
+function isAutoCategorized(tx) {
+  return (
+    !tx.categoryEdited &&
+    ["user_rule", "rule", "ml"].includes(tx.categorySource)
+  );
+}
+
+function getAutoTooltip(tx) {
+  const base = SOURCE_TOOLTIPS[tx.categorySource] || "Auto-categorized";
+  if (
+    tx.categorySource === "ml" &&
+    typeof tx.categoryConfidence === "number" &&
+    tx.categoryConfidence > 0
+  ) {
+    return `${base} (${Math.round(tx.categoryConfidence * 100)}% confidence)`;
+  }
+  return base;
+}
+
 function Upload() {
   const [selectedFile, setSelectedFile] = useState(null);
   const [isDragging, setIsDragging] = useState(false);
@@ -69,6 +123,27 @@ function Upload() {
     }
   }
 
+  function handlePreviewCategoryChange(index, newCategory) {
+    setPreviewData((current) => {
+      if (!current || !Array.isArray(current.validTransactions)) return current;
+      const updated = current.validTransactions.map((tx, idx) =>
+        idx === index
+          ? {
+              ...tx,
+              category: newCategory,
+              categorySource: "user_rule",
+              categoryConfidence: 1,
+              categoryEdited: true,
+            }
+          : tx
+      );
+      return {
+        ...current,
+        validTransactions: updated,
+      };
+    });
+  }
+
   async function handleCommit() {
     if (!previewData || previewData.validTransactions.length === 0) return;
 
@@ -100,6 +175,14 @@ function Upload() {
       currency: "INR",
       maximumFractionDigits: 2,
     }).format(val);
+
+  const detectedFormatLabel = previewData?.detectedFormat
+    ? FORMAT_LABELS[previewData.detectedFormat] || `Detected: ${previewData.detectedFormat}`
+    : null;
+
+  const columnMappingEntries = previewData?.columnMapping
+    ? Object.entries(previewData.columnMapping).filter(([, source]) => Boolean(source))
+    : [];
 
   return (
     <div className="app-shell">
@@ -163,7 +246,7 @@ function Upload() {
                 <div style={{ fontSize: "36px", marginBottom: "12px" }}>📄</div>
                 <h3 style={{ marginBottom: "6px" }}>Drag and drop your transaction CSV here</h3>
                 <p className="muted" style={{ marginBottom: "18px" }}>
-                  Supports CSV files up to 5MB with columns: Date, Title, Amount, Type, Category
+                  Supports standard CSVs and Indian bank statements (Debit/Credit or signed Amount columns) up to 5MB
                 </p>
 
                 <input
@@ -212,14 +295,14 @@ function Upload() {
               <div style={{ marginTop: "2rem" }}>
                 <h4 style={{ marginBottom: "8px", color: "#f1f5fb" }}>Expected CSV Format Guide</h4>
                 <p className="muted" style={{ fontSize: "13px", marginBottom: "12px" }}>
-                  FinSight AI automatically detects column headers. Below is an example structure:
+                  FinSight AI automatically detects column headers and auto-categorizes missing categories. Below is an example structure:
                 </p>
                 <div style={{ overflowX: "auto" }}>
                   <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "13px", background: "#131f33", borderRadius: "8px" }}>
                     <thead>
                       <tr style={{ borderBottom: "1px solid #202c3d", color: "#94a3b8", textAlign: "left" }}>
                         <th style={{ padding: "10px" }}>Date</th>
-                        <th style={{ padding: "10px" }}>Title / Description</th>
+                        <th style={{ padding: "10px" }}>Title / Narration</th>
                         <th style={{ padding: "10px" }}>Amount</th>
                         <th style={{ padding: "10px" }}>Type</th>
                         <th style={{ padding: "10px" }}>Category</th>
@@ -250,6 +333,53 @@ function Upload() {
           {/* Preview Results Area */}
           {previewData && (
             <div style={{ marginTop: "1.5rem" }}>
+              {/* Detected Format & Column Mapping Banner */}
+              {(detectedFormatLabel || columnMappingEntries.length > 0) && (
+                <div
+                  className="panel"
+                  style={{
+                    marginBottom: "1.25rem",
+                    padding: "12px 16px",
+                    display: "flex",
+                    flexWrap: "wrap",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: "10px",
+                    background: "rgba(56, 189, 248, 0.08)",
+                    border: "1px solid rgba(56, 189, 248, 0.3)",
+                  }}
+                >
+                  {detectedFormatLabel && (
+                    <span
+                      style={{
+                        fontWeight: "600",
+                        fontSize: "13px",
+                        color: "#7dd3fc",
+                      }}
+                    >
+                      {detectedFormatLabel}
+                    </span>
+                  )}
+                  {columnMappingEntries.length > 0 && (
+                    <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", fontSize: "12px", color: "#cbd5e1" }}>
+                      {columnMappingEntries.map(([role, sourceCol]) => (
+                        <span
+                          key={role}
+                          style={{
+                            background: "rgba(15, 23, 42, 0.7)",
+                            border: "1px solid #2d3d54",
+                            padding: "2px 8px",
+                            borderRadius: "4px",
+                          }}
+                        >
+                          {role}: <strong>{sourceCol}</strong>
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
               {/* Summary Stats */}
               <div className="stats-grid" style={{ marginBottom: "1.5rem" }}>
                 <article className="stat-card">
@@ -301,7 +431,7 @@ function Upload() {
                     Ready to import {previewData.validTransactions.length} valid transactions?
                   </h3>
                   <p className="muted" style={{ margin: "4px 0 0", fontSize: "13px" }}>
-                    Invalid rows will be skipped automatically. No corrupted data will be stored.
+                    Invalid rows will be skipped automatically. You can review or change categories below before importing.
                   </p>
                 </div>
 
@@ -348,39 +478,108 @@ function Upload() {
                         </tr>
                       </thead>
                       <tbody>
-                        {previewData.validTransactions.map((tx, idx) => (
-                          <tr key={idx} style={{ borderBottom: "1px solid #1a2638" }}>
-                            <td style={{ padding: "10px" }}>{tx.date}</td>
-                            <td style={{ padding: "10px", fontWeight: "600", color: "#f1f5fb" }}>{tx.title}</td>
-                            <td style={{ padding: "10px" }}>{tx.category}</td>
-                            <td style={{ padding: "10px" }}>
-                              <span
+                        {previewData.validTransactions.map((tx, idx) => {
+                          const options = CATEGORY_OPTIONS.includes(tx.category)
+                            ? CATEGORY_OPTIONS
+                            : [tx.category, ...CATEGORY_OPTIONS];
+                          const showAuto = isAutoCategorized(tx);
+
+                          return (
+                            <tr key={idx} style={{ borderBottom: "1px solid #1a2638" }}>
+                              <td style={{ padding: "10px", whiteSpace: "nowrap" }}>{tx.date}</td>
+                              <td style={{ padding: "10px", fontWeight: "600", color: "#f1f5fb" }}>
+                                <div>{tx.title}</div>
+                                {tx.merchant && (
+                                  <div style={{ fontSize: "11px", fontWeight: "400", color: "#94a3b8" }}>
+                                    {tx.merchant}
+                                  </div>
+                                )}
+                              </td>
+                              <td style={{ padding: "10px" }}>
+                                <div style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
+                                  <select
+                                    aria-label={`Category for ${tx.title}`}
+                                    value={tx.category}
+                                    onChange={(e) => handlePreviewCategoryChange(idx, e.target.value)}
+                                    style={{
+                                      padding: "4px 8px",
+                                      borderRadius: "4px",
+                                      background: "#131f33",
+                                      color: "#f1f5fb",
+                                      border: "1px solid #2d3d54",
+                                      fontSize: "12px",
+                                    }}
+                                  >
+                                    {options.map((cat) => (
+                                      <option key={cat} value={cat}>
+                                        {cat}
+                                      </option>
+                                    ))}
+                                  </select>
+                                  {showAuto && (
+                                    <span
+                                      title={getAutoTooltip(tx)}
+                                      style={{
+                                        display: "inline-block",
+                                        padding: "2px 6px",
+                                        borderRadius: "4px",
+                                        fontSize: "10px",
+                                        fontWeight: "700",
+                                        background: "rgba(56, 189, 248, 0.16)",
+                                        color: "#38bdf8",
+                                        border: "1px solid rgba(56, 189, 248, 0.35)",
+                                        cursor: "help",
+                                      }}
+                                    >
+                                      Auto
+                                    </span>
+                                  )}
+                                </div>
+                              </td>
+                              <td style={{ padding: "10px" }}>
+                                <span
+                                  style={{
+                                    display: "inline-block",
+                                    padding: "2px 8px",
+                                    borderRadius: "4px",
+                                    fontSize: "11px",
+                                    fontWeight: "700",
+                                    background:
+                                      tx.type === "income"
+                                        ? "rgba(34, 197, 94, 0.2)"
+                                        : tx.type === "debt"
+                                        ? "rgba(245, 158, 11, 0.2)"
+                                        : "rgba(239, 68, 68, 0.2)",
+                                    color:
+                                      tx.type === "income"
+                                        ? "#4ade80"
+                                        : tx.type === "debt"
+                                        ? "#fbbf24"
+                                        : "#f87171",
+                                  }}
+                                >
+                                  {tx.type.toUpperCase()}
+                                </span>
+                              </td>
+                              <td
                                 style={{
-                                  display: "inline-block",
-                                  padding: "2px 8px",
-                                  borderRadius: "4px",
-                                  fontSize: "11px",
+                                  padding: "10px",
+                                  textAlign: "right",
                                   fontWeight: "700",
-                                  background: tx.type === "income" ? "rgba(34, 197, 94, 0.2)" : "rgba(239, 68, 68, 0.2)",
-                                  color: tx.type === "income" ? "#4ade80" : "#f87171",
+                                  color:
+                                    tx.type === "income"
+                                      ? "#4ade80"
+                                      : tx.type === "debt"
+                                      ? "#fbbf24"
+                                      : "#f87171",
                                 }}
                               >
-                                {tx.type.toUpperCase()}
-                              </span>
-                            </td>
-                            <td
-                              style={{
-                                padding: "10px",
-                                textAlign: "right",
-                                fontWeight: "700",
-                                color: tx.type === "income" ? "#4ade80" : "#f87171",
-                              }}
-                            >
-                              {tx.type === "income" ? "+" : "-"}
-                              {formatCurrency(tx.amount)}
-                            </td>
-                          </tr>
-                        ))}
+                                {tx.type === "income" ? "+" : "-"}
+                                {formatCurrency(tx.amount)}
+                              </td>
+                            </tr>
+                          );
+                        })}
                       </tbody>
                     </table>
                   </div>

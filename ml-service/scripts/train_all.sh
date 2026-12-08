@@ -31,6 +31,10 @@ echo "--> 3. Running Forecasting Backtest & Report Generation..."
 "$PYTHON" -m app.forecasting
 
 echo ""
+echo "--> 4. Retraining Transaction Categorizer (TF-IDF + LogReg)..."
+"$PYTHON" -m app.categorizer
+
+echo ""
 echo "============================================================"
 echo "✔ All models retrained and reports written to ml-service/reports/"
 echo "============================================================"

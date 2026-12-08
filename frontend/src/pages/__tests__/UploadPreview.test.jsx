@@ -89,4 +89,85 @@ describe("Upload Page & CSV Preview", () => {
       expect(screen.getByRole("button", { name: /import 2 transactions/i })).toBeInTheDocument();
     });
   });
+
+  it("displays detectedFormat, Auto badges with source tooltips, and sends category edits on commit", async () => {
+    const mockBankPreview = {
+      filename: "11_hdfc_style_statement.csv",
+      detectedFormat: "debit-credit-columns",
+      columnMapping: {
+        date: "Date",
+        title: "Narration",
+        debit: "Withdrawal Amt.",
+        credit: "Deposit Amt.",
+      },
+      summary: {
+        totalRows: 2,
+        validCount: 2,
+        invalidCount: 0,
+        duplicateCount: 0,
+      },
+      validTransactions: [
+        {
+          date: "2026-10-03",
+          title: "Swiggy",
+          merchant: "Swiggy",
+          category: "Food",
+          categorySource: "rule",
+          categoryConfidence: 0.95,
+          type: "expense",
+          amount: 542,
+        },
+        {
+          date: "2026-10-25",
+          title: "Electric Plumber Home Repair",
+          merchant: "Electric Plumber",
+          category: "Uncategorized",
+          categorySource: "default",
+          categoryConfidence: 0,
+          type: "expense",
+          amount: 1200,
+        },
+      ],
+      invalidRows: [],
+    };
+
+    api.previewCsvUpload.mockResolvedValueOnce(mockBankPreview);
+    api.commitCsvUpload.mockResolvedValueOnce({
+      success: true,
+      insertedCount: 2,
+      message: "Import processed: 2 inserted, 0 skipped.",
+    });
+
+    render(
+      <MemoryRouter>
+        <Upload />
+      </MemoryRouter>
+    );
+
+    const file = new File(["Date,Narration,Withdrawal Amt.,Deposit Amt.\n03/10/26,UPI-SWIGGY,542,"], "11_hdfc_style_statement.csv", {
+      type: "text/csv",
+    });
+    const fileInput = document.querySelector('input[type="file"]');
+    fireEvent.change(fileInput, { target: { files: [file] } });
+    fireEvent.click(screen.getByRole("button", { name: /inspect & preview/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/Detected: separate debit\/credit columns/i)).toBeInTheDocument();
+      expect(screen.getByText("Auto")).toBeInTheDocument();
+      expect(screen.getByTitle(/keyword rule/i)).toBeInTheDocument();
+    });
+
+    // User edits category of second row before committing
+    const plumberSelect = screen.getByLabelText(/Category for Electric Plumber Home Repair/i);
+    fireEvent.change(plumberSelect, { target: { value: "Housing" } });
+
+    fireEvent.click(screen.getByRole("button", { name: /import 2 transactions/i }));
+
+    await waitFor(() => {
+      expect(api.commitCsvUpload).toHaveBeenCalledTimes(1);
+      const sentTransactions = api.commitCsvUpload.mock.calls[0][0];
+      expect(sentTransactions[1].category).toBe("Housing");
+      expect(sentTransactions[1].categoryEdited).toBe(true);
+    });
+  });
 });

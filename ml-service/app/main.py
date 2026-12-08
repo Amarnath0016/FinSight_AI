@@ -17,6 +17,8 @@ from app.schemas import (
     AnomalyDetectResponse,
     ForecastRequest,
     ForecastResponse,
+    CategorizeRequest,
+    CategorizeResponse,
 )
 from app.model_loader import (
     load_artifacts,
@@ -24,11 +26,14 @@ from app.model_loader import (
     get_risk_model,
     get_risk_scaler,
     get_risk_metadata,
+    get_categorizer_model,
+    get_categorizer_metadata,
 )
 from app.segmentation import predict_segmentation
 from app.risk_classifier import predict_risk
 from app.anomaly_detection import run_anomaly_detection
 from app.forecasting import predict_spending_forecast
+from app.categorizer import predict_categories
 
 API_KEY_NAME = "X-API-Key"
 api_key_header = APIKeyHeader(name=API_KEY_NAME, auto_error=False)
@@ -206,6 +211,32 @@ def get_spending_forecast(request: ForecastRequest, _key: str = Security(verify_
             monthly_series=monthly_dicts,
             forecast_horizon=request.forecast_horizon or 3,
         )
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+# ============================================================================
+# Transaction Categorization Endpoint
+# ============================================================================
+
+@app.post("/categorize/predict", response_model=CategorizeResponse)
+def categorize_transactions_endpoint(request: CategorizeRequest, _key: str = Security(verify_api_key)):
+    try:
+        model = get_categorizer_model()
+        meta = get_categorizer_metadata()
+        if request.items is not None:
+            items = [item.model_dump() for item in request.items]
+        else:
+            items = [
+                {
+                    "text": request.text or "",
+                    "narration": request.narration or "",
+                    "title": request.title or "",
+                    "merchant": request.merchant or "",
+                    "type": request.type or "expense",
+                }
+            ]
+        return predict_categories(items, model=model, metadata=meta)
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 

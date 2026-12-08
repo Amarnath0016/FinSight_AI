@@ -33,6 +33,7 @@ const mockTransactionsPage1 = [
     amount: 2450,
     type: "expense",
     category: "Food & Dining",
+    categorySource: "rule",
     date: "2026-03-01",
   },
   {
@@ -42,6 +43,7 @@ const mockTransactionsPage1 = [
     amount: 85000,
     type: "income",
     category: "Salary",
+    categorySource: "csv",
     date: "2026-03-01",
   },
 ];
@@ -248,6 +250,37 @@ describe("Transactions Page Component", () => {
       expect(api.getTransactionsPaged).toHaveBeenCalledWith(
         expect.objectContaining({
           page: 2,
+        })
+      );
+    });
+  });
+
+  it("shows Auto badge on auto-categorized rows and sends applyToSimilar when checked in edit modal", async () => {
+    render(
+      <MemoryRouter>
+        <Transactions />
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText("Fresh Groceries")).toBeInTheDocument();
+      expect(screen.getByText("Auto")).toBeInTheDocument();
+      expect(screen.getByTitle(/keyword rule/i)).toBeInTheDocument();
+    });
+
+    const editButtons = screen.getAllByRole("button", { name: /^edit$/i });
+    fireEvent.click(editButtons[0]);
+
+    const applyCheckbox = screen.getByLabelText(/apply category to similar transactions/i);
+    fireEvent.click(applyCheckbox);
+
+    fireEvent.click(screen.getByRole("button", { name: /^save$/i }));
+
+    await waitFor(() => {
+      expect(api.updateTransaction).toHaveBeenCalledWith(
+        "tx-1",
+        expect.objectContaining({
+          applyToSimilar: true,
         })
       );
     });

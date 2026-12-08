@@ -37,6 +37,23 @@ const transactionSchema = new mongoose.Schema(
       maxlength: 150,
       default: "",
     },
+    rawDescription: {
+      type: String,
+      trim: true,
+      maxlength: 500,
+      default: "",
+    },
+    categorySource: {
+      type: String,
+      enum: ["csv", "user_rule", "rule", "ml", "default"],
+      default: "csv",
+    },
+    categoryConfidence: {
+      type: Number,
+      min: 0,
+      max: 1,
+      default: null,
+    },
     date: {
       type: String,
       required: true,

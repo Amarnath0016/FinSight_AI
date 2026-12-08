@@ -80,6 +80,29 @@ const HEALTH_SCORE_CONSTANTS = {
   ],
 };
 
+const TRANSACTION_CATEGORIES = [
+  "Food",
+  "Groceries",
+  "Transportation",
+  "Entertainment",
+  "Utilities",
+  "Housing",
+  "Shopping",
+  "Healthcare",
+  "Loans",
+  "Travel",
+  "Education",
+  "Insurance",
+  "Cash",
+  "Investments",
+  "Salary",
+  "Freelance",
+  "Interest",
+  "Other",
+  "Uncategorized",
+];
+
 module.exports = {
   HEALTH_SCORE_CONSTANTS,
+  TRANSACTION_CATEGORIES,
 };

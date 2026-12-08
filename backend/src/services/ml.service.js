@@ -545,6 +545,65 @@ async function requestSpendingForecast(monthlySeries = [], customUrl) {
   }
 }
 
+async function requestCategoryPrediction(items = [], customUrl) {
+  const serviceUrl = customUrl || process.env.ML_SERVICE_URL || "http://127.0.0.1:8000";
+  const itemList = Array.isArray(items) ? items : [items];
+
+  if (itemList.length === 0) {
+    return {
+      available: true,
+      source: "python-ml",
+      predictions: [],
+    };
+  }
+
+  try {
+    const payload = {
+      items: itemList.map((item) => ({
+        text: item.text || "",
+        narration: item.rawDescription || item.narration || "",
+        title: item.title || "",
+        merchant: item.merchant || "",
+        type: item.type || "expense",
+      })),
+    };
+
+    const data = await requestWithRetry(
+      `${serviceUrl}/categorize/predict`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-API-Key": getMlApiKey(),
+        },
+        body: JSON.stringify(payload),
+      },
+      1,
+      100
+    );
+
+    const predictions = Array.isArray(data.predictions) && data.predictions.length > 0
+      ? data.predictions
+      : data.category
+      ? [{ category: data.category, confidence: data.confidence ?? 0 }]
+      : [];
+
+    return {
+      available: true,
+      source: "python-ml",
+      predictions,
+      model_version: data.model_version || "categorizer-v1.0",
+    };
+  } catch (error) {
+    return {
+      available: false,
+      source: "rules-fallback",
+      warning: "Python ML microservice offline. Skipping ML categorization fallback.",
+      predictions: [],
+    };
+  }
+}
+
 module.exports = {
   DISCRETIONARY_CATEGORIES,
   computeUserSpendingFeatures,
@@ -554,4 +613,5 @@ module.exports = {
   requestRiskModelInfo,
   requestAnomalyDetection,
   requestSpendingForecast,
+  requestCategoryPrediction,
 };

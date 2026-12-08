@@ -1,0 +1,57 @@
+{
+ "11_hdfc_style_statement.csv": {
+  "rows": 25,
+  "income_rows": 3,
+  "expense_rows": 22,
+  "income_total": 97412.0,
+  "categories": {
+   "INFOSYS SALARY": "Salary",
+   "LANDLORD RENT": "Housing",
+   "SWIGGY": "Food",
+   "ZOMATO": "Food",
+   "BIGBASKET": "Groceries",
+   "UBER": "Transportation",
+   "HOME LOAN EMI": "Loans (type debt)",
+   "NETFLIX": "Entertainment",
+   "SPOTIFY": "Entertainment",
+   "BSES": "Utilities",
+   "JIO": "Utilities",
+   "AMAZON": "Shopping",
+   "HPCL": "Transportation",
+   "ATM WDL": "Cash",
+   "APOLLO PHARMACY": "Healthcare",
+   "BOOKMYSHOW": "Entertainment",
+   "D-MART": "Groceries",
+   "CULT FIT": "Healthcare",
+   "INTEREST": "Interest (income)",
+   "MYNTRA": "Shopping",
+   "RAPIDO": "Transportation",
+   "FREELANCE": "Freelance (income)",
+   "ZERODHA SIP": "Investments",
+   "CAFE COFFEE DAY": "Food",
+   "PLUMBER HOME REPAIR": "Housing or Uncategorized"
+  }
+ },
+ "12_signed_amount_statement.csv": {
+  "rows": 15,
+  "income_rows": 2,
+  "expense_rows": 13,
+  "categories": {
+   "SALARY": "Salary",
+   "RENT": "Housing",
+   "SWIGGY": "Food",
+   "BLINKIT": "Groceries",
+   "OLA": "Transportation",
+   "AIRTEL": "Utilities",
+   "HOTSTAR": "Entertainment",
+   "FLIPKART": "Shopping",
+   "IRCTC": "Transportation",
+   "BAJAJ EMI": "Loans (type debt)",
+   "1MG": "Healthcare",
+   "INTEREST": "Interest (income)",
+   "ZEPTO": "Groceries",
+   "BPCL": "Transportation",
+   "FRIEND DINNER SPLIT": "Uncategorized or Food"
+  }
+ }
+}

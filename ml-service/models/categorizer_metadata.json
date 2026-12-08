@@ -1,0 +1,27 @@
+{
+  "model_version": "categorizer-v1.0",
+  "architecture": "TF-IDF (char_wb 3-5) + LogisticRegression",
+  "confidence_threshold": 0.6,
+  "num_samples": 765,
+  "classes": [
+    "Cash",
+    "Education",
+    "Entertainment",
+    "Food",
+    "Freelance",
+    "Groceries",
+    "Healthcare",
+    "Housing",
+    "Insurance",
+    "Interest",
+    "Investments",
+    "Loans",
+    "Salary",
+    "Shopping",
+    "Transportation",
+    "Travel",
+    "Utilities"
+  ],
+  "eval_accuracy": 0.9412,
+  "eval_f1_macro": 0.9415
+}

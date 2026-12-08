@@ -1,8 +1,10 @@
 const crypto = require("crypto");
 const Transaction = require("../models/Transaction");
+const UserCategoryRule = require("../models/UserCategoryRule");
 const ApiError = require("../utils/ApiError");
 const asyncHandler = require("../utils/asyncHandler");
-const { parseAndValidateCsv } = require("../services/csv.service");
+const { parseAndValidateCsv, normalizeMerchantKey } = require("../services/csv.service");
+const { categorizeTransactions } = require("../services/categorization.service");
 const { validateTransaction } = require("./transactionController");
 const { invalidateUserDerivedData } = require("../services/derivedDataCache.service");
 
@@ -32,6 +34,11 @@ const previewCsv = asyncHandler(async (req, res) => {
 
   const result = parseAndValidateCsv(csvContent);
 
+  // Run layered auto-categorization (user rules -> keyword rules -> ML -> Uncategorized)
+  const categorizedValid = await categorizeTransactions(result.validTransactions, {
+    userId: req.user.id,
+  });
+
   // Check against existing transactions in DB for duplicates using deterministic hash
   const existingTransactions = await Transaction.find({
     userId: req.user.id,
@@ -43,7 +50,7 @@ const previewCsv = asyncHandler(async (req, res) => {
     )
   );
 
-  const flaggedValid = result.validTransactions.map((tx) => {
+  const flaggedValid = categorizedValid.map((tx) => {
     const signature = computeTransactionHash(
       req.user.id,
       tx.date,
@@ -60,9 +67,11 @@ const previewCsv = asyncHandler(async (req, res) => {
   return res.status(200).json({
     success: true,
     filename: req.file.originalname,
+    detectedFormat: result.detectedFormat,
+    columnMapping: result.columnMapping,
     summary: {
       totalRows: result.totalRows,
-      validCount: result.validTransactions.length,
+      validCount: categorizedValid.length,
       invalidCount: result.invalidRows.length,
       duplicateCount: result.duplicateCount,
       existingDuplicatesCount: flaggedValid.filter((tx) => tx.isExistingDuplicate).length,
@@ -93,6 +102,7 @@ const commitCsv = asyncHandler(async (req, res) => {
 
   const seenInBatchHashes = new Set();
   const toInsert = [];
+  const editedRuleOps = [];
   let skippedCount = 0;
 
   for (const item of transactions) {
@@ -114,15 +124,43 @@ const commitCsv = asyncHandler(async (req, res) => {
       skippedCount++;
     } else {
       seenInBatchHashes.add(rowHash);
+      const validSource = ["csv", "user_rule", "rule", "ml", "default"].includes(
+        item.categorySource
+      )
+        ? item.categorySource
+        : "csv";
+      const parsedConfidence =
+        item.categoryConfidence !== undefined &&
+        item.categoryConfidence !== null &&
+        Number.isFinite(Number(item.categoryConfidence))
+          ? Math.min(1, Math.max(0, Number(item.categoryConfidence)))
+          : null;
+
       toInsert.push({
         title: item.title.trim(),
         amount: Number(item.amount),
         type: item.type,
         category: item.category.trim(),
         merchant: item.merchant ? String(item.merchant).trim() : "",
+        rawDescription: item.rawDescription ? String(item.rawDescription).trim() : "",
+        categorySource: validSource,
+        categoryConfidence: parsedConfidence,
         date: item.date,
         userId: req.user.id,
       });
+
+      if (item.categoryEdited) {
+        const merchantKey = normalizeMerchantKey(item.merchant, item.title);
+        if (merchantKey) {
+          editedRuleOps.push({
+            updateOne: {
+              filter: { userId: req.user.id, merchantKey },
+              update: { $set: { category: item.category.trim() } },
+              upsert: true,
+            },
+          });
+        }
+      }
     }
   }
 
@@ -130,6 +168,10 @@ const commitCsv = asyncHandler(async (req, res) => {
   if (toInsert.length > 0) {
     const inserted = await Transaction.insertMany(toInsert, { ordered: false });
     insertedCount = inserted.length;
+  }
+
+  if (editedRuleOps.length > 0) {
+    await UserCategoryRule.bulkWrite(editedRuleOps);
   }
 
   if (insertedCount > 0) {

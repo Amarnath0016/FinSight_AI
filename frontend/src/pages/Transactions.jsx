@@ -9,6 +9,33 @@ import {
   createTransaction,
 } from "../services/api";
 
+const CATEGORY_SUGGESTIONS = [
+  "Food",
+  "Groceries",
+  "Transportation",
+  "Entertainment",
+  "Utilities",
+  "Housing",
+  "Shopping",
+  "Healthcare",
+  "Loans",
+  "Travel",
+  "Education",
+  "Insurance",
+  "Cash",
+  "Investments",
+  "Salary",
+  "Freelance",
+  "Interest",
+  "Other",
+];
+
+const AUTO_SOURCE_TOOLTIPS = {
+  user_rule: "Auto-categorized via your saved rule",
+  rule: "Auto-categorized via keyword rule",
+  ml: "Auto-categorized via ML model",
+};
+
 function formatCurrency(amount) {
   return new Intl.NumberFormat("en-IN", {
     style: "currency",
@@ -46,6 +73,7 @@ function Transactions() {
   const [deletingTransaction, setDeletingTransaction] = useState(null);
   const [modalSaving, setModalSaving] = useState(false);
   const [modalError, setModalError] = useState("");
+  const [applyToSimilar, setApplyToSimilar] = useState(false);
 
   // Edit / Add Form State
   const [formData, setFormData] = useState({
@@ -118,6 +146,7 @@ function Transactions() {
   // Open Edit Modal
   function handleOpenEdit(tx) {
     setEditingTransaction(tx);
+    setApplyToSimilar(false);
     setFormData({
       title: tx.title || "",
       merchant: tx.merchant || "",
@@ -132,6 +161,7 @@ function Transactions() {
   // Open Add Modal
   function handleOpenAdd() {
     setIsAddModalOpen(true);
+    setApplyToSimilar(false);
     setFormData({
       title: "",
       merchant: "",
@@ -160,9 +190,11 @@ function Transactions() {
       await updateTransaction(editingTransaction._id, {
         ...formData,
         amount: amountNum,
+        ...(applyToSimilar ? { applyToSimilar: true } : {}),
       });
 
       setEditingTransaction(null);
+      setApplyToSimilar(false);
       setActionMessage({ type: "success", text: "Transaction updated successfully." });
       setTimeout(() => setActionMessage({ type: "", text: "" }), 4000);
       await fetchTransactions();
@@ -507,16 +539,39 @@ function Transactions() {
                           {tx.merchant || "—"}
                         </td>
                         <td style={{ padding: "12px 16px", fontSize: "0.9rem" }}>
-                          <span
-                            style={{
-                              background: "rgba(255,255,255,0.06)",
-                              padding: "3px 8px",
-                              borderRadius: "4px",
-                              fontSize: "0.8rem",
-                            }}
-                          >
-                            {tx.category}
-                          </span>
+                          <div style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
+                            <span
+                              style={{
+                                background: "rgba(255,255,255,0.06)",
+                                padding: "3px 8px",
+                                borderRadius: "4px",
+                                fontSize: "0.8rem",
+                              }}
+                            >
+                              {tx.category}
+                            </span>
+                            {["user_rule", "rule", "ml"].includes(tx.categorySource) && (
+                              <span
+                                title={
+                                  tx.categorySource === "ml" && typeof tx.categoryConfidence === "number"
+                                    ? `${AUTO_SOURCE_TOOLTIPS.ml} (${Math.round(tx.categoryConfidence * 100)}% confidence)`
+                                    : AUTO_SOURCE_TOOLTIPS[tx.categorySource] || "Auto-categorized"
+                                }
+                                style={{
+                                  padding: "2px 6px",
+                                  borderRadius: "4px",
+                                  fontSize: "0.7rem",
+                                  fontWeight: "600",
+                                  background: "rgba(56, 189, 248, 0.16)",
+                                  color: "#38bdf8",
+                                  border: "1px solid rgba(56, 189, 248, 0.35)",
+                                  cursor: "help",
+                                }}
+                              >
+                                Auto
+                              </span>
+                            )}
+                          </div>
                         </td>
                         <td style={{ padding: "12px 16px" }}>
                           <span
@@ -766,13 +821,32 @@ function Transactions() {
                     Category *
                     <input
                       type="text"
+                      list="tx-category-suggestions"
                       value={formData.category}
                       onChange={(e) => setFormData({ ...formData, category: e.target.value })}
                       placeholder="e.g. Food, Utilities, Loans"
                       required
                       style={{ padding: "8px 12px", borderRadius: "6px" }}
                     />
+                    <datalist id="tx-category-suggestions">
+                      {CATEGORY_SUGGESTIONS.map((cat) => (
+                        <option key={cat} value={cat} />
+                      ))}
+                    </datalist>
                   </label>
+
+                  {editingTransaction && (
+                    <label style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "0.85rem", cursor: "pointer" }}>
+                      <input
+                        type="checkbox"
+                        checked={applyToSimilar}
+                        onChange={(e) => setApplyToSimilar(e.target.checked)}
+                      />
+                      <span>
+                        Apply category to similar transactions ({editingTransaction.merchant || editingTransaction.title})
+                      </span>
+                    </label>
+                  )}
 
                   <label style={{ display: "flex", flexDirection: "column", fontSize: "0.85rem", gap: "4px" }}>
                     Date *

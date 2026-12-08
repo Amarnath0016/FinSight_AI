@@ -179,3 +179,40 @@ class ForecastResponse(BaseModel):
     warning: Optional[str] = None
 
 
+# ============================================================================
+# Transaction Categorization Schemas
+# ============================================================================
+
+class CategorizeItem(BaseModel):
+    text: Optional[str] = Field(default="", description="Free-form narration or text")
+    narration: Optional[str] = Field(default="", description="Raw bank narration")
+    title: Optional[str] = Field(default="", description="Cleaned transaction title")
+    merchant: Optional[str] = Field(default="", description="Extracted merchant name")
+    type: Optional[str] = Field(default="expense", description="Transaction type")
+
+
+class CategorizeRequest(BaseModel):
+    text: Optional[str] = Field(default="", description="Free-form narration or text")
+    narration: Optional[str] = Field(default="", description="Raw bank narration")
+    title: Optional[str] = Field(default="", description="Cleaned transaction title")
+    merchant: Optional[str] = Field(default="", description="Extracted merchant name")
+    type: Optional[str] = Field(default="expense", description="Transaction type")
+    items: Optional[List[CategorizeItem]] = Field(
+        default=None, description="Optional batch of transactions to categorize"
+    )
+
+
+class CategorizePredictionItem(BaseModel):
+    category: str
+    confidence: float
+    raw_predicted_category: Optional[str] = None
+
+
+class CategorizeResponse(BaseModel):
+    success: bool = True
+    category: str
+    confidence: float
+    model_version: str = "categorizer-v1.0"
+    predictions: List[CategorizePredictionItem] = Field(default_factory=list)
+
+
