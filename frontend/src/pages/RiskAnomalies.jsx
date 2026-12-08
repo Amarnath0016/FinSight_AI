@@ -12,6 +12,7 @@ import {
 } from "recharts";
 import Navbar from "../components/layout/Navbar";
 import Sidebar from "../components/layout/Sidebar";
+import EmptyState from "../components/ui/EmptyState";
 import {
   getRiskAssessment,
   recalculateRiskAssessment,
@@ -195,6 +196,13 @@ function RiskAnomalies() {
   };
 
   const inputFeats = assessment?.input_features;
+  const hasRiskData = Boolean(
+    assessment &&
+      assessment.hasData !== false &&
+      assessment.has_transactions !== false &&
+      assessment.total_transactions !== 0 &&
+      assessment.predicted_class
+  );
 
   return (
     <div className="app-shell">
@@ -214,14 +222,16 @@ function RiskAnomalies() {
               </p>
             </div>
             <div style={{ display: "flex", gap: "10px", alignSelf: "flex-start" }}>
-              <button
-                onClick={handleRecalculate}
-                disabled={refreshing || loading}
-                className="secondary-btn"
-                style={{ cursor: refreshing ? "wait" : "pointer" }}
-              >
-                {refreshing ? "Computing..." : "↻ Recalculate Risk"}
-              </button>
+              {hasRiskData && (
+                <button
+                  onClick={handleRecalculate}
+                  disabled={refreshing || loading}
+                  className="secondary-btn"
+                  style={{ cursor: refreshing ? "wait" : "pointer" }}
+                >
+                  {refreshing ? "Computing..." : "↻ Recalculate Risk"}
+                </button>
+              )}
               <Link to="/" className="secondary-btn" style={{ textDecoration: "none" }}>
                 ← Dashboard
               </Link>
@@ -240,7 +250,17 @@ function RiskAnomalies() {
             </div>
           )}
 
-          {!loading && assessment && (
+          {!loading && !error && !hasRiskData && (
+            <EmptyState
+              icon="🛡️"
+              title="No data yet"
+              description="No data yet. Upload a bank statement CSV to run financial risk classification and anomaly detection."
+              actionLabel="Upload CSV"
+              actionHref="/upload"
+            />
+          )}
+
+          {!loading && hasRiskData && (
             <div style={{ marginTop: "1.5rem" }}>
               {/* Engine Source Banner */}
               <div

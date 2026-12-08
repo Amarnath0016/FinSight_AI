@@ -104,7 +104,10 @@ function KpiFilterGrid({
     };
   }, [filteredTransactions]);
 
-  const scoreVal = healthScore?.totalScore ?? (kpis.savingsRate > 20 ? 82 : kpis.savingsRate > 0 ? 68 : 45);
+  const scoreVal =
+    kpis.count === 0
+      ? null
+      : healthScore?.totalScore ?? (kpis.savingsRate > 20 ? 82 : kpis.savingsRate > 0 ? 68 : 45);
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "16px", margin: "16px 0" }}>
@@ -302,7 +305,7 @@ function KpiFilterGrid({
             Financial Health
           </span>
           <div style={{ fontSize: "1.7rem", fontWeight: "700", color: "#38bdf8", margin: "6px 0" }}>
-            {scoreVal}
+            {scoreVal !== null ? scoreVal : "—"}
             <span style={{ fontSize: "0.95rem", color: "var(--text-muted, #8190a5)", fontWeight: "500" }}>/100</span>
           </div>
           <span
@@ -312,11 +315,25 @@ function KpiFilterGrid({
               padding: "2px 8px",
               borderRadius: "4px",
               fontWeight: "600",
-              background: scoreVal >= 80 ? "rgba(16, 185, 129, 0.15)" : scoreVal >= 60 ? "rgba(245, 158, 11, 0.15)" : "rgba(239, 68, 68, 0.15)",
-              color: scoreVal >= 80 ? "#10b981" : scoreVal >= 60 ? "#f59e0b" : "#ef4444",
+              background:
+                scoreVal === null
+                  ? "rgba(148, 163, 184, 0.15)"
+                  : scoreVal >= 80
+                    ? "rgba(16, 185, 129, 0.15)"
+                    : scoreVal >= 60
+                      ? "rgba(245, 158, 11, 0.15)"
+                      : "rgba(239, 68, 68, 0.15)",
+              color:
+                scoreVal === null
+                  ? "#94a3b8"
+                  : scoreVal >= 80
+                    ? "#10b981"
+                    : scoreVal >= 60
+                      ? "#f59e0b"
+                      : "#ef4444",
             }}
           >
-            {scoreVal >= 80 ? "Excellent" : scoreVal >= 60 ? "Moderate" : "At Risk"}
+            {scoreVal === null ? "No Data" : scoreVal >= 80 ? "Excellent" : scoreVal >= 60 ? "Moderate" : "At Risk"}
           </span>
         </div>
       </div>

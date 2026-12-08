@@ -1,0 +1,15 @@
+date,title,merchant,amount,type,category
+2026-10-01,Salary Credit,TCS,55000,income,Salary
+2026-10-02,Rent,Landlord,14000,expense,Housing
+2026-10-04,Grocery,D-Mart,2800,expense,Food
+2026-10-05,Grocery,BigBasket,3100,expense,Food
+2026-10-07,Lunch,Zomato,420,expense,Food
+2026-10-08,Dinner,Swiggy,510,expense,Food
+2026-10-10,Fuel,HP,2000,expense,Transportation
+2026-10-12,Internet,Airtel,1099,expense,Utilities
+2026-10-14,Shoes,Myntra,3200,expense,Shopping
+2026-10-16,Cafe,Starbucks,380,expense,Food
+2026-10-18,Gym,Cult.fit,1500,expense,Healthcare
+2026-10-20,Grocery,D-Mart,2950,expense,Food
+2026-10-23,Birthday Party Catering,Caterers,18000,expense,Food
+2026-10-25,Movie,PVR,700,expense,Entertainment

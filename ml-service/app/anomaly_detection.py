@@ -41,9 +41,11 @@ def extract_features_and_stats(transactions: List[Dict[str, Any]]) -> Tuple[np.n
     if n == 0:
         return np.empty((0, 5)), []
 
-    # 1. Group amounts by category
+    # 1. Group amounts by category and track merchant/title recurrence
     cat_amounts = {}
     merchant_counts = {}
+    merchant_amounts = {}
+    title_amounts = {}
     total_tx = n
 
     for tx in transactions:
@@ -55,6 +57,12 @@ def extract_features_and_stats(transactions: List[Dict[str, Any]]) -> Tuple[np.n
 
         merchant = str(tx.get("merchant") or tx.get("title") or "Unknown").strip().lower()
         merchant_counts[merchant] = merchant_counts.get(merchant, 0) + 1
+        if merchant and merchant != "unknown":
+            merchant_amounts.setdefault(merchant, []).append(amount)
+
+        title = str(tx.get("title") or "").strip().lower()
+        if title:
+            title_amounts.setdefault(title, []).append(amount)
 
     # Compute category statistics: mean, std, median
     cat_stats = {}
@@ -99,10 +107,10 @@ def extract_features_and_stats(transactions: List[Dict[str, Any]]) -> Tuple[np.n
             "count": 1,
         })
 
-        # Z-score within category
+        # Z-score within category (only fall back to global_std when category has a single item)
         if stats["std"] > 0:
             z_cat = (amount - stats["mean"]) / stats["std"]
-        elif global_std > 0:
+        elif stats["count"] <= 1 and global_std > 0:
             z_cat = (amount - global_mean) / global_std
         else:
             z_cat = 0.0
@@ -115,10 +123,20 @@ def extract_features_and_stats(transactions: List[Dict[str, Any]]) -> Tuple[np.n
         date_str = str(tx.get("date", ""))
         day_of_week = parse_date_to_day_of_week(date_str)
 
-        # Merchant frequency
+        # Merchant frequency & recurring fixed-amount detection (e.g. rent, EMI, fixed bills)
         merchant = str(tx.get("merchant") or tx.get("title") or "Unknown").strip().lower()
         m_count = merchant_counts.get(merchant, 1)
         m_freq = m_count / float(total_tx)
+
+        tol = max(1.0, 0.02 * amount)
+        same_merchant_matches = sum(
+            1 for a in merchant_amounts.get(merchant, []) if abs(a - amount) <= tol
+        )
+        title = str(tx.get("title") or "").strip().lower()
+        same_title_matches = sum(
+            1 for a in title_amounts.get(title, []) if abs(a - amount) <= tol
+        )
+        is_recurring_fixed = same_merchant_matches >= 3 or same_title_matches >= 3
 
         feature_matrix.append([
             amount,
@@ -139,7 +157,9 @@ def extract_features_and_stats(transactions: List[Dict[str, Any]]) -> Tuple[np.n
             "typical_cat_spend": typical_cat_spend,
             "cat_stats": stats,
             "merchant": merchant,
+            "merchant_count": m_count,
             "merchant_freq": m_freq,
+            "is_recurring_fixed": is_recurring_fixed,
         })
 
     return np.array(feature_matrix, dtype=np.float64), meta_list
@@ -189,16 +209,52 @@ def detect_anomalies_isolation_forest(
     predictions = iso.fit_predict(X_scaled)  # -1 = anomaly, 1 = normal
     dec_func = iso.decision_function(X_scaled)  # Negative = anomaly, Positive = inlier
 
+    # Statistical confirmation gate + recurring fixed-amount exclusion.
+    # contamination acts as an upper bound on IsolationForest-driven flags while
+    # hard statistical rules (cat_ratio >= 3.5 or z_cat >= 3.0) always flag.
+    max_if_flags = max(1, int(np.ceil(float(contamination) * n)))
+    hard_flagged = set()
+    if_candidates = []
+
+    for i in range(n):
+        meta = meta_list[i]
+        if meta["is_recurring_fixed"]:
+            continue
+
+        df_val = float(dec_func[i])
+        pred_val = int(predictions[i])
+        hard_rule = meta["cat_ratio"] >= 3.5 or meta["z_cat"] >= 3.0
+
+        if hard_rule:
+            hard_flagged.add(i)
+            continue
+
+        supporting_signal = (
+            meta["cat_ratio"] >= 2.0
+            or meta["z_cat"] >= 2.5
+            or (
+                meta["merchant_count"] <= 2
+                and meta["merchant_freq"] <= 0.05
+                and meta["cat_ratio"] > 1.5
+            )
+        )
+        if (df_val < 0 or pred_val == -1) and supporting_signal:
+            if_candidates.append((df_val, i))
+
+    if_candidates.sort(key=lambda pair: pair[0])
+    remaining_budget = max(0, max_if_flags - len(hard_flagged))
+    flagged_indices = set(hard_flagged) | {
+        idx for _, idx in if_candidates[:remaining_budget]
+    }
+
     results = []
     for i in range(n):
         tx = transactions[i]
         meta = meta_list[i]
         df_val = float(dec_func[i])
-        pred_val = int(predictions[i])
 
         # Convert decision function to 0-100 anomaly score
-        # decision_function typically ranges from -0.35 to +0.25
-        if df_val < 0 or pred_val == -1 or meta["cat_ratio"] >= 3.5 or meta["z_cat"] >= 3.0:
+        if i in flagged_indices:
             is_anomaly = True
             # Map negative dec_func to 65 - 99
             score = 65.0 + np.clip(-df_val * 120.0, 0.0, 34.0)
@@ -207,7 +263,7 @@ def detect_anomalies_isolation_forest(
                 score = min(99.0, score + 8.0)
         else:
             is_anomaly = False
-            # Map positive dec_func to 5 - 55
+            # Map non-anomalies to 5 - 58
             score = np.clip(50.0 - df_val * 110.0, 5.0, 58.0)
 
         score = round(float(score), 1)
@@ -254,8 +310,13 @@ def detect_anomalies_zscore_iqr(transactions: List[Dict[str, Any]]) -> List[Dict
         upper_fence = stats["q75"] + 2.0 * stats["iqr"] if stats["iqr"] > 0 else (stats["mean"] + 2.5 * stats["std"])
 
         # Flag anomaly if amount crosses upper fence, high z-score, or extreme category ratio
+        # Never flag recurring fixed-amount obligations (rent, EMI, fixed bills)
         is_anomaly = False
-        if (amount > upper_fence and amount > stats["mean"] * 1.6) or z >= 2.5 or (ratio >= 3.5 and amount >= 1000):
+        if not meta["is_recurring_fixed"] and (
+            (amount > upper_fence and amount > stats["mean"] * 1.6)
+            or z >= 2.5
+            or (ratio >= 3.5 and amount >= 1000)
+        ):
             is_anomaly = True
             # Score 65 - 99
             score = 65.0 + min(34.0, max(0.0, (z - 2.0) * 10.0 + (ratio - 2.0) * 4.0))

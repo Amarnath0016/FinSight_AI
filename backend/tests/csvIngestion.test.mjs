@@ -22,11 +22,40 @@ test("normalizeHeader maps various synonyms to standard keys", () => {
 
 test("normalizeDate standardizes various date formats to ISO YYYY-MM-DD", () => {
   assert.equal(normalizeDate("2026-10-15"), "2026-10-15");
+  assert.equal(normalizeDate("2026-10-05"), "2026-10-05");
   assert.equal(normalizeDate("15/10/2026"), "2026-10-15");
+  assert.equal(normalizeDate("05/10/2026"), "2026-10-05");
   assert.equal(normalizeDate("15-10-2026"), "2026-10-15");
+  assert.equal(normalizeDate("05-10-2026"), "2026-10-05");
+  assert.equal(normalizeDate("5-Oct-2026"), "2026-10-05");
+  assert.equal(normalizeDate("05 Oct 2026"), "2026-10-05");
+  assert.equal(normalizeDate("2028-02-29"), "2028-02-29");
   assert.equal(normalizeDate("32/13/2026"), null);
   assert.equal(normalizeDate("invalid"), null);
   assert.equal(normalizeDate(""), null);
+});
+
+test("normalizeDate rejects impossible calendar dates without rolling over", () => {
+  assert.equal(normalizeDate("2026-02-30"), null);
+  assert.equal(normalizeDate("2026-02-29"), null); // 2026 is not a leap year
+  assert.equal(normalizeDate("2026-04-31"), null);
+  assert.equal(normalizeDate("31/04/2026"), null);
+  assert.equal(normalizeDate("00/10/2026"), null);
+  assert.equal(normalizeDate("30-02-2026"), null);
+  assert.equal(normalizeDate("30-Feb-2026"), null);
+});
+
+test("parseAndValidateCsv rejects impossible Feb 30 date with expected message", () => {
+  const csv = `Date,Title,Amount,Type,Category
+2026-02-30,Impossible Feb 30,1000,expense,Utilities`;
+  const result = parseAndValidateCsv(csv);
+  assert.equal(result.validTransactions.length, 0);
+  assert.equal(result.invalidRows.length, 1);
+  assert.ok(
+    result.invalidRows[0].reasons.includes(
+      "Invalid or unparseable date format: '2026-02-30'. Expected YYYY-MM-DD or DD/MM/YYYY"
+    )
+  );
 });
 
 test("parseAndValidateCsv parses a valid CSV correctly", () => {

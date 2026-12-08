@@ -1,0 +1,9 @@
+Transaction Date,Description,Payee,Sum,Transaction Type,Tag
+01/10/2026,Salary October,Wipro,"₹72,000",Income,Salary
+02/10/2026,Rent Payment,Landlord,"₹18,000",EXPENSE,Housing
+05-10-2026,Swiggy Dinner,Swiggy,₹ 640.50,expense,Food
+2026-10-08,Car Loan EMI,ICICI,"12,500",EMI,Loans
+10/10/2026,Personal Loan Repayment,SBI,"4,000",repayment,Loans
+12/10/2026,Uber Ride,Uber,385,expense,Transportation
+15/10/2026,Freelance Payment,Client A,"9,000",income,Freelance
+18/10/2026,Medical Pharmacy,Apollo,"1,150.75",expense,Healthcare

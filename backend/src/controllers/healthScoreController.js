@@ -12,6 +12,20 @@ const getHealthScore = asyncHandler(async (req, res) => {
   // 1. Fetch user transactions
   const transactions = await Transaction.find({ userId }).lean();
 
+  if (!transactions || transactions.length === 0) {
+    return res.status(200).json({
+      success: true,
+      data: {
+        hasData: false,
+        score: null,
+        label: null,
+        components: [],
+        improvementTips: [],
+        transactionCount: 0,
+      },
+    });
+  }
+
   // 2. Extract features
   const features = computeFinancialFeatures(transactions);
 
@@ -31,19 +45,33 @@ const getHealthScore = asyncHandler(async (req, res) => {
     { upsert: true, returnDocument: 'after' }
   );
 
-  // 5. Store snapshot in HealthScore model
-  const healthRecord = await HealthScore.create({
-    userId,
-    totalScore: healthResult.totalScore,
-    components: healthResult.components,
-    formulaVersion: healthResult.formulaVersion,
-    explanation: healthResult.explanation,
-    createdAt: new Date(),
-  });
+  // 5. Store snapshot in HealthScore model only if changed from latest snapshot
+  const latestSnapshot = await HealthScore.findOne({ userId })
+    .sort({ createdAt: -1 })
+    .lean();
+
+  const isDuplicateSnapshot =
+    latestSnapshot &&
+    latestSnapshot.totalScore === healthResult.totalScore &&
+    latestSnapshot.formulaVersion === healthResult.formulaVersion &&
+    JSON.stringify(latestSnapshot.components || []) ===
+      JSON.stringify(healthResult.components || []);
+
+  const healthRecord = isDuplicateSnapshot
+    ? latestSnapshot
+    : await HealthScore.create({
+        userId,
+        totalScore: healthResult.totalScore,
+        components: healthResult.components,
+        formulaVersion: healthResult.formulaVersion,
+        explanation: healthResult.explanation,
+        createdAt: new Date(),
+      });
 
   return res.status(200).json({
     success: true,
     data: {
+      hasData: true,
       score: healthResult.totalScore,
       label: healthResult.label,
       formulaVersion: healthResult.formulaVersion,

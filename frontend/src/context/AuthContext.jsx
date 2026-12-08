@@ -6,6 +6,7 @@ import {
   getMe,
   getStoredToken,
   clearStoredToken,
+  logoutUser,
   setAuthFailureHandler,
 } from "../services/api";
 
@@ -56,6 +57,7 @@ export function AuthProvider({ children }) {
   }, []);
 
   const login = useCallback(async (email, password) => {
+    clearStoredToken();
     const result = await loginUser({ email, password });
     setUser(result.user);
     setToken(result.token);
@@ -63,6 +65,7 @@ export function AuthProvider({ children }) {
   }, []);
 
   const register = useCallback(async (name, email, password) => {
+    clearStoredToken();
     const result = await registerUser({ name, email, password });
     setUser(result.user);
     setToken(result.token);
@@ -70,7 +73,7 @@ export function AuthProvider({ children }) {
   }, []);
 
   const logout = useCallback(() => {
-    clearStoredToken();
+    logoutUser();
     setUser(null);
     setToken(null);
   }, []);

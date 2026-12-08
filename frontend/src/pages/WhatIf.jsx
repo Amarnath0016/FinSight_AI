@@ -13,6 +13,7 @@ import {
 import Navbar from "../components/layout/Navbar";
 import Sidebar from "../components/layout/Sidebar";
 import Button from "../components/ui/Button";
+import EmptyState from "../components/ui/EmptyState";
 import Modal from "../components/ui/Modal";
 import ErrorBanner from "../components/ui/ErrorBanner";
 import {
@@ -351,6 +352,12 @@ function WhatIf() {
   const baseline = simulationData?.baseline;
   const simulated = simulationData?.simulated;
   const deltas = simulationData?.deltas;
+  const hasSimData = Boolean(
+    simulationData &&
+      simulationData.hasData !== false &&
+      baseline?.hasData !== false &&
+      simulated
+  );
   const categoryComparison = simulationData?.categoryComparison || [];
   const goal = simulationData?.goalFeasibility;
   const insights = simulationData?.insights || [];
@@ -483,7 +490,7 @@ function WhatIf() {
                 type="button"
                 className="secondary-btn"
                 onClick={() => setShowSavedModal(true)}
-                disabled={!simulationData}
+                disabled={!hasSimData}
               >
                 💾 Save Scenario
               </button>
@@ -491,7 +498,7 @@ function WhatIf() {
               <Button
                 variant="primary"
                 onClick={handleAskCopilotAboutScenario}
-                disabled={!simulationData}
+                disabled={!hasSimData}
               >
                 ✧ Ask Copilot to explain this change
               </Button>
@@ -499,6 +506,7 @@ function WhatIf() {
           </div>
 
           {/* Quick Preset Buttons */}
+          {hasSimData && (
           <div
             style={{
               display: "flex",
@@ -552,6 +560,7 @@ function WhatIf() {
               </span>
             )}
           </div>
+          )}
 
           {scenarioSuccessMsg && (
             <div
@@ -577,6 +586,14 @@ function WhatIf() {
             <div style={{ padding: "64px 0", textAlign: "center", color: "#94a3b8" }}>
               <p>Loading historical financial baseline...</p>
             </div>
+          ) : !hasSimData ? (
+            <EmptyState
+              icon="🔮"
+              title="No data yet"
+              description="No data yet. Upload a bank statement CSV to build your baseline before running What-If simulations."
+              actionLabel="Upload CSV"
+              actionHref="/upload"
+            />
           ) : (
             <>
               {/* Top Delta Metric Summary Cards */}

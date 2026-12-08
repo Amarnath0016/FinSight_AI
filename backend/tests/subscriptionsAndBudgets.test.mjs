@@ -1,5 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { parseAndValidateCsv } from "../src/services/csv.service.js";
 import {
   detectSubscriptions,
   normalizeSubscriptionTitle,
@@ -10,6 +14,9 @@ import {
   deleteBudget,
 } from "../src/controllers/budgetController.js";
 import ApiError from "../src/utils/ApiError.js";
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
 
 // Mock recurring expense data
 const sampleSubscriptionTransactions = [
@@ -64,6 +71,73 @@ test("detectSubscriptions safely handles empty datasets", () => {
   const result = detectSubscriptions([]);
   assert.equal(result.subscriptionCount, 0);
   assert.equal(result.totalMonthlyCommitment, 0);
+  assert.deepEqual(result.subscriptions, []);
+});
+
+test("detectSubscriptions detects only true subscriptions on 05_subscriptions_price_creep.csv", () => {
+  const csvPath = path.join(__dirname, "../../sample-data/test-suite/05_subscriptions_price_creep.csv");
+  const { validTransactions } = parseAndValidateCsv(fs.readFileSync(csvPath, "utf8"));
+  const snapshot = structuredClone(validTransactions);
+
+  const result = detectSubscriptions(validTransactions);
+
+  // Pure function check: input is never mutated
+  assert.deepEqual(validTransactions, snapshot);
+
+  const names = result.subscriptions.map((s) => s.name).sort();
+  assert.deepEqual(names, [
+    "Cult.fit Gym Membership",
+    "Netflix Premium Subscription",
+    "Spotify Monthly",
+  ]);
+  assert.equal(result.subscriptionCount, 3);
+  assert.equal(result.totalMonthlyCommitment, 649 + 119 + 1500);
+
+  const netflix = result.subscriptions.find((s) => s.name === "Netflix Premium Subscription");
+  assert.equal(netflix.monthlyAmount, 649);
+  assert.deepEqual(netflix.priceChange, {
+    hasChanged: true,
+    previousAmount: 499,
+    currentAmount: 649,
+    delta: 150,
+    percent: 30.1,
+    direction: "increased",
+  });
+
+  const spotify = result.subscriptions.find((s) => s.name === "Spotify Monthly");
+  assert.equal(spotify.monthlyAmount, 119);
+  assert.equal(spotify.priceChange, null);
+
+  const cult = result.subscriptions.find((s) => s.name === "Cult.fit Gym Membership");
+  assert.equal(cult.monthlyAmount, 1500);
+  assert.equal(cult.priceChange, null);
+
+  // Essential/fixed bills go to recurringBills, not subscriptions; variable spenders appear in neither
+  const billNames = (result.recurringBills || []).map((b) => b.name).sort();
+  assert.deepEqual(billNames, [
+    "House Rent",
+    "Metro Card Recharge",
+    "Mobile Recharge Jio",
+  ]);
+});
+
+test("detectSubscriptions returns empty subscriptions on 01_clean_baseline.csv", () => {
+  const csvPath = path.join(__dirname, "../../sample-data/test-suite/01_clean_baseline.csv");
+  const { validTransactions } = parseAndValidateCsv(fs.readFileSync(csvPath, "utf8"));
+
+  const result = detectSubscriptions(validTransactions);
+  assert.deepEqual(result.subscriptions, []);
+  assert.equal(result.subscriptionCount, 0);
+  assert.equal(result.totalMonthlyCommitment, 0);
+});
+
+test("detectSubscriptions rejects irregular interval gaps even when average is near 30 days", () => {
+  const tx = [
+    { type: "expense", title: "Random App", amount: 299, category: "Software", date: "2026-01-01" },
+    { type: "expense", title: "Random App", amount: 299, category: "Software", date: "2026-01-05" }, // 4 days
+    { type: "expense", title: "Random App", amount: 299, category: "Software", date: "2026-03-02" }, // 56 days (avg = 30)
+  ];
+  const result = detectSubscriptions(tx);
   assert.deepEqual(result.subscriptions, []);
 });
 

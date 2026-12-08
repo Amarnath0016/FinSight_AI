@@ -172,4 +172,35 @@ describe("RiskAnomalies Page Component", () => {
       expect(screen.getByText(/Risk ML microservice offline/i)).toBeInTheDocument();
     });
   });
+
+  it("renders empty state with Upload CSV CTA and hides risk/softmax UI when hasData is false", async () => {
+    api.getRiskAssessment.mockResolvedValue({
+      success: true,
+      data: {
+        hasData: false,
+        predicted_class: null,
+        risk_score: null,
+        probabilities: null,
+        has_transactions: false,
+        total_transactions: 0,
+      },
+    });
+    api.getFlaggedAnomalies.mockResolvedValue({ success: true, hasData: false, anomalies: [] });
+
+    render(
+      <MemoryRouter>
+        <RiskAnomalies />
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText(/no data yet\. upload a bank statement csv/i)).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /upload csv/i })).toBeInTheDocument();
+    });
+
+    expect(screen.queryByText(/risk tier/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/continuous risk index/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/softmax probability distribution/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/engineered features & local risk contributions/i)).not.toBeInTheDocument();
+  });
 });

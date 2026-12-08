@@ -791,6 +791,11 @@ paths:
                     type: array
                     items:
                       $ref: "#/components/schemas/Subscription"
+                  recurringBills:
+                    type: array
+                    description: Recurring essential/fixed-obligation bills (e.g., rent, utilities, transit) separated from subscriptions
+                    items:
+                      $ref: "#/components/schemas/Subscription"
         "401":
           $ref: "#/components/responses/Unauthorized"
 

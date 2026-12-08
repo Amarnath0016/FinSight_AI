@@ -1,0 +1,57 @@
+date,title,merchant,amount,type,category
+2026-03-01,Salary Credit,Startup Pvt Ltd,38000,income,Salary
+2026-03-02,Rent,Landlord,12000,expense,Housing
+2026-03-06,Online Shopping,Amazon,8100,expense,Shopping
+2026-03-12,Dining Out,Zomato,5400,expense,Food
+2026-03-18,Weekend Trip,MakeMyTrip,7200,expense,Travel
+2026-03-22,Gaming & Entertainment,Steam,2700,expense,Entertainment
+2026-03-25,Credit Card EMI,HDFC,5000,debt,Debt
+2026-04-01,Salary Credit,Startup Pvt Ltd,38000,income,Salary
+2026-04-02,Rent,Landlord,12000,expense,Housing
+2026-04-06,Online Shopping,Amazon,16200,expense,Shopping
+2026-04-12,Dining Out,Zomato,10800,expense,Food
+2026-04-18,Weekend Trip,MakeMyTrip,14400,expense,Travel
+2026-04-22,Gaming & Entertainment,Steam,5400,expense,Entertainment
+2026-04-25,Credit Card EMI,HDFC,5000,debt,Debt
+2026-05-01,Salary Credit,Startup Pvt Ltd,38000,income,Salary
+2026-05-02,Rent,Landlord,12000,expense,Housing
+2026-05-06,Online Shopping,Amazon,6300,expense,Shopping
+2026-05-12,Dining Out,Zomato,4200,expense,Food
+2026-05-18,Weekend Trip,MakeMyTrip,5600,expense,Travel
+2026-05-22,Gaming & Entertainment,Steam,2100,expense,Entertainment
+2026-05-25,Credit Card EMI,HDFC,5000,debt,Debt
+2026-06-01,Salary Credit,Startup Pvt Ltd,38000,income,Salary
+2026-06-02,Rent,Landlord,12000,expense,Housing
+2026-06-06,Online Shopping,Amazon,20700,expense,Shopping
+2026-06-12,Dining Out,Zomato,13799,expense,Food
+2026-06-18,Weekend Trip,MakeMyTrip,18400,expense,Travel
+2026-06-22,Gaming & Entertainment,Steam,6899,expense,Entertainment
+2026-06-25,Credit Card EMI,HDFC,5000,debt,Debt
+2026-07-01,Salary Credit,Startup Pvt Ltd,38000,income,Salary
+2026-07-02,Rent,Landlord,12000,expense,Housing
+2026-07-06,Online Shopping,Amazon,9900,expense,Shopping
+2026-07-12,Dining Out,Zomato,6600,expense,Food
+2026-07-18,Weekend Trip,MakeMyTrip,8800,expense,Travel
+2026-07-22,Gaming & Entertainment,Steam,3300,expense,Entertainment
+2026-07-25,Credit Card EMI,HDFC,5000,debt,Debt
+2026-08-01,Salary Credit,Startup Pvt Ltd,38000,income,Salary
+2026-08-02,Rent,Landlord,12000,expense,Housing
+2026-08-06,Online Shopping,Amazon,25200,expense,Shopping
+2026-08-12,Dining Out,Zomato,16800,expense,Food
+2026-08-18,Weekend Trip,MakeMyTrip,22400,expense,Travel
+2026-08-22,Gaming & Entertainment,Steam,8400,expense,Entertainment
+2026-08-25,Credit Card EMI,HDFC,5000,debt,Debt
+2026-09-01,Salary Credit,Startup Pvt Ltd,38000,income,Salary
+2026-09-02,Rent,Landlord,12000,expense,Housing
+2026-09-06,Online Shopping,Amazon,7200,expense,Shopping
+2026-09-12,Dining Out,Zomato,4800,expense,Food
+2026-09-18,Weekend Trip,MakeMyTrip,6400,expense,Travel
+2026-09-22,Gaming & Entertainment,Steam,2400,expense,Entertainment
+2026-09-25,Credit Card EMI,HDFC,5000,debt,Debt
+2026-10-01,Salary Credit,Startup Pvt Ltd,38000,income,Salary
+2026-10-02,Rent,Landlord,12000,expense,Housing
+2026-10-06,Online Shopping,Amazon,18900,expense,Shopping
+2026-10-12,Dining Out,Zomato,12600,expense,Food
+2026-10-18,Weekend Trip,MakeMyTrip,16800,expense,Travel
+2026-10-22,Gaming & Entertainment,Steam,6300,expense,Entertainment
+2026-10-25,Credit Card EMI,HDFC,5000,debt,Debt

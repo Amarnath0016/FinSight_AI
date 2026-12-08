@@ -4,6 +4,7 @@ const ApiError = require("../utils/ApiError");
 const asyncHandler = require("../utils/asyncHandler");
 const { parseAndValidateCsv } = require("../services/csv.service");
 const { validateTransaction } = require("./transactionController");
+const { invalidateUserDerivedData } = require("../services/derivedDataCache.service");
 
 // Generates a deterministic hash for duplicate detection: userId + date + amount + title + type
 function computeTransactionHash(userId, date, amount, title, type) {
@@ -129,6 +130,10 @@ const commitCsv = asyncHandler(async (req, res) => {
   if (toInsert.length > 0) {
     const inserted = await Transaction.insertMany(toInsert, { ordered: false });
     insertedCount = inserted.length;
+  }
+
+  if (insertedCount > 0) {
+    await invalidateUserDerivedData(req.user.id);
   }
 
   return res.status(200).json({

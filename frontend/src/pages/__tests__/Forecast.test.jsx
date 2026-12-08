@@ -149,4 +149,31 @@ describe("Forecast Page Component", () => {
       expect(screen.getAllByText("₹37,200").length).toBeGreaterThanOrEqual(1);
     });
   });
+
+  it("renders empty state with Upload CSV CTA when hasData is false", async () => {
+    api.getSpendingForecast.mockResolvedValue({
+      success: true,
+      data: {
+        hasData: false,
+        predictions: [],
+        historical_series: [],
+        historical_months_count: 0,
+        transactionCount: 0,
+      },
+    });
+
+    render(
+      <MemoryRouter>
+        <Forecast />
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText(/no data yet\. upload a bank statement csv/i)).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /upload csv/i })).toBeInTheDocument();
+    });
+
+    expect(screen.queryByText(/next month projected spend/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/limited historical baseline/i)).not.toBeInTheDocument();
+  });
 });

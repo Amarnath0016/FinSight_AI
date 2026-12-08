@@ -2,6 +2,52 @@ const { parse } = require("csv-parse/sync");
 
 const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 
+const MONTH_NAME_MAP = {
+  jan: 1,
+  january: 1,
+  feb: 2,
+  february: 2,
+  mar: 3,
+  march: 3,
+  apr: 4,
+  april: 4,
+  may: 5,
+  jun: 6,
+  june: 6,
+  jul: 7,
+  july: 7,
+  aug: 8,
+  august: 8,
+  sep: 9,
+  sept: 9,
+  september: 9,
+  oct: 10,
+  october: 10,
+  nov: 11,
+  november: 11,
+  dec: 12,
+  december: 12,
+};
+
+function formatValidCalendarDate(year, month, day) {
+  if (!Number.isInteger(year) || !Number.isInteger(month) || !Number.isInteger(day)) {
+    return null;
+  }
+  if (year < 1000 || year > 9999 || month < 1 || month > 12 || day < 1 || day > 31) {
+    return null;
+  }
+  const d = new Date(Date.UTC(year, month - 1, day));
+  if (
+    Number.isNaN(d.getTime()) ||
+    d.getUTCFullYear() !== year ||
+    d.getUTCMonth() !== month - 1 ||
+    d.getUTCDate() !== day
+  ) {
+    return null;
+  }
+  return `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+}
+
 // Standardize header key variations
 function normalizeHeader(header) {
   const clean = String(header || "")
@@ -19,36 +65,35 @@ function normalizeHeader(header) {
   return clean;
 }
 
-// Convert various date formats (DD/MM/YYYY, MM/DD/YYYY, YYYY-MM-DD) to ISO YYYY-MM-DD
+// Convert supported date formats (YYYY-MM-DD, DD/MM/YYYY, DD-MM-YYYY, DD-MMM-YYYY) to ISO YYYY-MM-DD
 function normalizeDate(rawDate) {
   if (!rawDate || typeof rawDate !== "string") return null;
   const trimmed = rawDate.trim();
+  if (!trimmed) return null;
 
-  // Already YYYY-MM-DD
+  // YYYY-MM-DD (never fall through if well-formed but impossible calendar date)
   if (DATE_REGEX.test(trimmed)) {
-    const d = new Date(trimmed);
-    if (!Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === trimmed) {
-      return trimmed;
-    }
+    const [year, month, day] = trimmed.split("-").map(Number);
+    return formatValidCalendarDate(year, month, day);
   }
 
-  // DD/MM/YYYY or DD-MM-YYYY
+  // DD/MM/YYYY or DD-MM-YYYY (never fall through if well-formed but impossible calendar date)
   const dmyMatch = trimmed.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
   if (dmyMatch) {
-    const day = dmyMatch[1].padStart(2, "0");
-    const month = dmyMatch[2].padStart(2, "0");
-    const year = dmyMatch[3];
-    const candidate = `${year}-${month}-${day}`;
-    const d = new Date(candidate);
-    if (!Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === candidate) {
-      return candidate;
-    }
+    const day = Number(dmyMatch[1]);
+    const month = Number(dmyMatch[2]);
+    const year = Number(dmyMatch[3]);
+    return formatValidCalendarDate(year, month, day);
   }
 
-  // Try standard Date parse
-  const parsed = new Date(trimmed);
-  if (!Number.isNaN(parsed.getTime())) {
-    return parsed.toISOString().slice(0, 10);
+  // Explicit allowlist for named months (e.g. "5-Oct-2026" or "05 Oct 2026")
+  const namedMonthMatch = trimmed.match(/^(\d{1,2})[\s-]([A-Za-z]{3,9})[\s-](\d{4})$/);
+  if (namedMonthMatch) {
+    const day = Number(namedMonthMatch[1]);
+    const month = MONTH_NAME_MAP[namedMonthMatch[2].toLowerCase()];
+    const year = Number(namedMonthMatch[3]);
+    if (!month) return null;
+    return formatValidCalendarDate(year, month, day);
   }
 
   return null;

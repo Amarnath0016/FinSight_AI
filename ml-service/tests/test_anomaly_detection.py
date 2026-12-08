@@ -201,3 +201,147 @@ def test_anomaly_endpoint_handles_empty_transactions():
     assert data["total_analyzed"] == 0
     assert data["anomalies_detected"] == 0
     assert len(data["flagged_transactions"]) == 0
+
+
+# ============================================================================
+# 6. Regression Tests Using Purpose-Built Sample CSV Suite
+# ============================================================================
+
+def _load_expense_debt_csv(filename: str):
+    import csv
+    from pathlib import Path
+
+    csv_path = Path(__file__).resolve().parents[2] / "sample-data" / "test-suite" / filename
+    txs = []
+    with open(csv_path, newline="", encoding="utf-8") as f:
+        for idx, row in enumerate(csv.DictReader(f), start=2):
+            tx_type = (row.get("type") or "expense").strip().lower()
+            if tx_type in ("emi", "loan", "repayment", "debt"):
+                tx_type = "debt"
+            if tx_type == "income":
+                continue
+            txs.append({
+                "id": f"row_{idx}",
+                "amount": float(row["amount"]),
+                "category": row["category"],
+                "date": row["date"],
+                "merchant": row["merchant"],
+                "title": row["title"],
+                "type": tx_type,
+            })
+    return txs
+
+
+def test_clean_baseline_csv_has_zero_anomalies_and_no_rent_false_positive():
+    txs = _load_expense_debt_csv("01_clean_baseline.csv")
+    result = run_anomaly_detection(txs)
+    assert result["method"] == "IsolationForest"
+    assert result["anomalies_detected"] == 0
+    assert result["flagged_transactions"] == []
+    assert all(
+        not item["is_anomaly"]
+        for item in result["all_transactions"]
+        if "rent" in item["title"].lower()
+    )
+
+
+def test_anomalies_spikes_csv_detects_exact_three_planted_spikes():
+    txs = _load_expense_debt_csv("04_anomalies_spikes.csv")
+    result = run_anomaly_detection(txs)
+    assert result["method"] == "IsolationForest"
+    assert result["anomalies_detected"] == 3
+
+    flagged_titles = {item["title"]: item["amount"] for item in result["flagged_transactions"]}
+    assert flagged_titles == {
+        "Emergency Gadget Purchase": 68000.0,
+        "Unknown Online Transfer": 45000.0,
+        "Late Night Dining Party": 32000.0,
+    }
+
+
+def test_small_dataset_under30_csv_uses_zscore_iqr_and_flags_catering():
+    txs = _load_expense_debt_csv("09_small_dataset_under30.csv")
+    result = run_anomaly_detection(txs)
+    assert result["method"] == "ZScore/IQR"
+    assert result["anomalies_detected"] == 1
+    assert result["flagged_transactions"][0]["title"] == "Birthday Party Catering"
+    assert result["flagged_transactions"][0]["amount"] == 18000.0
+
+
+def test_volatile_overspender_csv_respects_statistical_confirmation_gate():
+    txs = _load_expense_debt_csv("10_volatile_overspender.csv")
+    result = run_anomaly_detection(txs)
+    assert result["method"] == "IsolationForest"
+    # Under the strict gate (cat_ratio >= 2.0 or z_cat >= 2.5 or rare merchant > 1.5x),
+    # all monthly swings in 10_volatile_overspender.csv have cat_ratio <= 1.93 and z_cat <= 1.67
+    assert result["anomalies_detected"] == 0
+
+
+def test_recurring_fixed_amount_obligations_are_never_flagged_even_with_outlier_same_merchant():
+    txs = []
+    for i in range(30):
+        day = (i % 28) + 1
+        txs.append({
+            "id": f"food_{i}",
+            "amount": 350.0 + (i % 4) * 25.0,
+            "category": "Food",
+            "date": f"2026-03-{day:02d}",
+            "merchant": "Swiggy",
+            "title": "Lunch",
+        })
+    # 3 identical monthly rent rows (much higher than Food, single category)
+    for m in range(1, 4):
+        txs.append({
+            "id": f"rent_{m}",
+            "amount": 25000.0,
+            "category": "Housing",
+            "date": f"2026-0{m}-02",
+            "merchant": "Landlord",
+            "title": "House Rent",
+        })
+    # Genuine spike at Swiggy should still be flagged
+    txs.append({
+        "id": "swiggy_spike",
+        "amount": 9500.0,
+        "category": "Food",
+        "date": "2026-03-20",
+        "merchant": "Swiggy",
+        "title": "Party Order",
+    })
+
+    result = run_anomaly_detection(txs)
+    flagged_ids = [item["id"] for item in result["flagged_transactions"]]
+    assert "swiggy_spike" in flagged_ids
+    for m in range(1, 4):
+        assert f"rent_{m}" not in flagged_ids
+
+
+def test_contamination_acts_as_upper_bound_on_non_hard_rule_if_flags():
+    # 45 Food transactions with 3 moderate spikes (cat_ratio ~ 2.2-2.3, z_cat < 3.0 hard rule)
+    normal_cycle = [200.0, 400.0, 600.0]
+    txs = [
+        {
+            "id": f"n_{i}",
+            "amount": normal_cycle[i % 3],
+            "category": "Food",
+            "date": f"2026-05-{(i % 28) + 1:02d}",
+            "merchant": "Swiggy" if i % 2 == 0 else "Zomato",
+            "title": "Meal",
+        }
+        for i in range(42)
+    ]
+    for j in range(3):
+        txs.append({
+            "id": f"mod_spike_{j}",
+            "amount": 880.0 + j * 20.0,  # ~2.2-2.3x median, z_cat < 3.0
+            "category": "Food",
+            "date": f"2026-05-{10 + j:02d}",
+            "merchant": f"Bistro_{j}",
+            "title": "Dinner Out",
+        })
+
+    low_cap = run_anomaly_detection(txs, contamination=0.02)
+    high_cap = run_anomaly_detection(txs, contamination=0.10)
+    assert low_cap["anomalies_detected"] <= 1  # ceil(0.02 * 45) = 1
+    assert high_cap["anomalies_detected"] >= low_cap["anomalies_detected"]
+    assert high_cap["anomalies_detected"] <= 5  # ceil(0.10 * 45) = 5

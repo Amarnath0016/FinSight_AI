@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import Navbar from "../components/layout/Navbar";
 import Sidebar from "../components/layout/Sidebar";
+import EmptyState from "../components/ui/EmptyState";
 import {
   getTransactionsPaged,
   updateTransaction,
@@ -422,19 +423,31 @@ function Transactions() {
             )}
 
             {!loading && !error && transactions.length === 0 && (
-              <div style={{ padding: "50px 20px", textAlign: "center" }}>
-                <p className="muted" style={{ fontSize: "1.1rem" }}>
-                  No transactions match your current search and filter criteria.
-                </p>
-                <button
-                  type="button"
-                  onClick={handleClearFilters}
-                  className="secondary-btn"
-                  style={{ marginTop: "10px" }}
-                >
-                  Reset Filters
-                </button>
-              </div>
+              !search && !type && !category && !from && !to ? (
+                <div style={{ padding: "24px" }}>
+                  <EmptyState
+                    icon="📭"
+                    title="No data yet"
+                    description="No transactions recorded yet. Upload a bank statement CSV or add a transaction to populate your ledger."
+                    actionLabel="Upload CSV"
+                    actionHref="/upload"
+                  />
+                </div>
+              ) : (
+                <div style={{ padding: "50px 20px", textAlign: "center" }}>
+                  <p className="muted" style={{ fontSize: "1.1rem" }}>
+                    No transactions match your current search and filter criteria.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={handleClearFilters}
+                    className="secondary-btn"
+                    style={{ marginTop: "10px" }}
+                  >
+                    Reset Filters
+                  </button>
+                </div>
+              )
             )}
 
             {!loading && !error && transactions.length > 0 && (

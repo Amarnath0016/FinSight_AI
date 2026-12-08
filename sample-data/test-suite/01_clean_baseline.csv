@@ -1,0 +1,43 @@
+date,title,merchant,amount,type,category
+2026-08-01,Salary Credit - Infosys,Infosys Ltd,75000,income,Salary
+2026-08-02,House Rent,Landlord - R Sharma,18000,expense,Housing
+2026-08-05,Electricity Bill BSES,BSES,2131,expense,Utilities
+2026-08-06,Mobile Recharge Jio,Jio,599,expense,Utilities
+2026-08-03,BigBasket Order,BigBasket,604,expense,Food
+2026-08-07,Swiggy Order,Swiggy,854,expense,Food
+2026-08-11,Zomato Order,Zomato,1116,expense,Food
+2026-08-15,D-Mart Order,D-Mart,499,expense,Food
+2026-08-19,Cafe Coffee Day Order,Cafe Coffee Day,524,expense,Food
+2026-08-23,Barbeque Nation Order,Barbeque Nation,1290,expense,Food
+2026-08-10,Metro Card Recharge,DMRC,1000,expense,Transportation
+2026-08-15,Fuel - Indian Oil,Indian Oil,2348,expense,Transportation
+2026-08-20,Amazon Shopping,Amazon,1092,expense,Shopping
+2026-08-22,Movie - PVR,PVR,787,expense,Entertainment
+2026-09-01,Salary Credit - Infosys,Infosys Ltd,75000,income,Salary
+2026-09-02,House Rent,Landlord - R Sharma,18000,expense,Housing
+2026-09-05,Electricity Bill BSES,BSES,2396,expense,Utilities
+2026-09-06,Mobile Recharge Jio,Jio,599,expense,Utilities
+2026-09-03,BigBasket Order,BigBasket,509,expense,Food
+2026-09-07,Swiggy Order,Swiggy,1381,expense,Food
+2026-09-11,Zomato Order,Zomato,969,expense,Food
+2026-09-15,D-Mart Order,D-Mart,669,expense,Food
+2026-09-19,Cafe Coffee Day Order,Cafe Coffee Day,488,expense,Food
+2026-09-23,Barbeque Nation Order,Barbeque Nation,538,expense,Food
+2026-09-10,Metro Card Recharge,DMRC,1000,expense,Transportation
+2026-09-15,Fuel - Indian Oil,Indian Oil,2244,expense,Transportation
+2026-09-20,Amazon Shopping,Amazon,1756,expense,Shopping
+2026-09-22,Movie - PVR,PVR,635,expense,Entertainment
+2026-10-01,Salary Credit - Infosys,Infosys Ltd,75000,income,Salary
+2026-10-02,House Rent,Landlord - R Sharma,18000,expense,Housing
+2026-10-05,Electricity Bill BSES,BSES,2046,expense,Utilities
+2026-10-06,Mobile Recharge Jio,Jio,599,expense,Utilities
+2026-10-03,BigBasket Order,BigBasket,542,expense,Food
+2026-10-07,Swiggy Order,Swiggy,1014,expense,Food
+2026-10-11,Zomato Order,Zomato,884,expense,Food
+2026-10-15,D-Mart Order,D-Mart,510,expense,Food
+2026-10-19,Cafe Coffee Day Order,Cafe Coffee Day,1296,expense,Food
+2026-10-23,Barbeque Nation Order,Barbeque Nation,1029,expense,Food
+2026-10-10,Metro Card Recharge,DMRC,1000,expense,Transportation
+2026-10-15,Fuel - Indian Oil,Indian Oil,1926,expense,Transportation
+2026-10-20,Amazon Shopping,Amazon,1357,expense,Shopping
+2026-10-22,Movie - PVR,PVR,898,expense,Entertainment

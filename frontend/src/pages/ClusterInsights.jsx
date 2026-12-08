@@ -12,6 +12,7 @@ import {
 } from "recharts";
 import Navbar from "../components/layout/Navbar";
 import Sidebar from "../components/layout/Sidebar";
+import EmptyState from "../components/ui/EmptyState";
 import { getUserSegmentation, getClusterPcaData } from "../services/api";
 
 function PcaCustomTooltip({ active, payload }) {
@@ -245,16 +246,13 @@ function ClusterInsights() {
           )}
 
           {!loading && data && !data.hasData && (
-            <div className="panel" style={{ marginTop: "1.5rem", textAlign: "center", padding: "48px 24px" }}>
-              <div style={{ fontSize: "40px", marginBottom: "12px" }}>📊</div>
-              <h3>No transaction data recorded yet</h3>
-              <p className="muted" style={{ marginBottom: "20px" }}>
-                Add or import transactions to enable machine-learning behavioral clustering.
-              </p>
-              <Link to="/upload" className="primary-btn" style={{ display: "inline-block", textDecoration: "none" }}>
-                Import Transaction CSV
-              </Link>
-            </div>
+            <EmptyState
+              icon="📊"
+              title="No data yet"
+              description="No transaction data recorded yet. Upload a bank statement CSV to unlock machine-learning behavioral clustering."
+              actionLabel="Upload CSV"
+              actionHref="/upload"
+            />
           )}
 
           {!loading && data && data.hasData && seg && (

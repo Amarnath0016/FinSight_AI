@@ -2,6 +2,7 @@ const asyncHandler = require("../utils/asyncHandler");
 const Transaction = require("../models/Transaction");
 const ModelResult = require("../models/ModelResult");
 const { computeFinancialFeatures } = require("../services/featureEngineering.service");
+const { computeTransactionFingerprint } = require("../services/derivedDataCache.service");
 const {
   DISCRETIONARY_CATEGORIES,
   requestRiskClassification,
@@ -9,6 +10,15 @@ const {
   requestAnomalyDetection,
   requestSpendingForecast,
 } = require("../services/ml.service");
+
+const EMPTY_RISK_DATA = Object.freeze({
+  hasData: false,
+  predicted_class: null,
+  risk_score: null,
+  probabilities: null,
+  has_transactions: false,
+  total_transactions: 0,
+});
 
 /**
  * Extracts and normalizes the 5 risk features from user transactions.
@@ -47,7 +57,15 @@ function extractRiskFeaturesFromTransactions(transactions = []) {
 const classifyUserRisk = asyncHandler(async (req, res) => {
   const transactions = await Transaction.find({ userId: req.user.id }).lean();
 
-  const { rawFeatures, riskInput } = extractRiskFeaturesFromTransactions(transactions);
+  if (!transactions || transactions.length === 0) {
+    return res.status(200).json({
+      success: true,
+      data: { ...EMPTY_RISK_DATA },
+    });
+  }
+
+  const transactionFingerprint = computeTransactionFingerprint(transactions);
+  const { riskInput } = extractRiskFeaturesFromTransactions(transactions);
 
   // Call Python ML Microservice (or resilient fallback)
   const mlOutput = await requestRiskClassification(riskInput);
@@ -57,14 +75,16 @@ const classifyUserRisk = asyncHandler(async (req, res) => {
     userId: req.user.id,
     type: "risk_classification",
     output: {
+      hasData: true,
       predicted_class: mlOutput.predicted_class,
       probabilities: mlOutput.probabilities,
       risk_score: mlOutput.risk_score,
       top_contributing_features: mlOutput.top_contributing_features,
       recommendations: mlOutput.recommendations,
       input_features: riskInput,
-      has_transactions: transactions.length > 0,
+      has_transactions: true,
       total_transactions: transactions.length,
+      transactionFingerprint,
       source: mlOutput.source || "python-ml",
       warning: mlOutput.warning,
     },
@@ -86,6 +106,17 @@ const classifyUserRisk = asyncHandler(async (req, res) => {
  * @access  Private (JWT protected)
  */
 const getLatestUserRisk = asyncHandler(async (req, res) => {
+  const transactions = await Transaction.find({ userId: req.user.id }).lean();
+
+  if (!transactions || transactions.length === 0) {
+    return res.status(200).json({
+      success: true,
+      data: { ...EMPTY_RISK_DATA },
+      isCached: false,
+    });
+  }
+
+  const currentFingerprint = computeTransactionFingerprint(transactions);
   const latestResult = await ModelResult.findOne({
     userId: req.user.id,
     type: "risk_classification",
@@ -93,25 +124,29 @@ const getLatestUserRisk = asyncHandler(async (req, res) => {
     .sort({ createdAt: -1 })
     .lean();
 
-  if (latestResult && latestResult.output?.source !== "heuristic-fallback") {
+  const isFreshCache =
+    latestResult &&
+    latestResult.output?.has_transactions === true &&
+    latestResult.output?.transactionFingerprint === currentFingerprint;
+
+  if (isFreshCache && latestResult.output?.source !== "heuristic-fallback") {
     return res.status(200).json({
       success: true,
-      data: latestResult.output,
+      data: { hasData: true, ...latestResult.output },
       modelVersion: latestResult.modelVersion,
       createdAt: latestResult.createdAt,
       isCached: true,
     });
   }
 
-  // If no cached result exists yet, or cached result was an offline heuristic fallback, compute dynamically
-  const transactions = await Transaction.find({ userId: req.user.id }).lean();
+  // Recompute dynamically when no valid cache exists, fingerprint changed, or cached result was heuristic fallback
   const { riskInput } = extractRiskFeaturesFromTransactions(transactions);
   const mlOutput = await requestRiskClassification(riskInput);
 
-  if (latestResult && mlOutput.source === "heuristic-fallback") {
+  if (isFreshCache && mlOutput.source === "heuristic-fallback") {
     return res.status(200).json({
       success: true,
-      data: latestResult.output,
+      data: { hasData: true, ...latestResult.output },
       modelVersion: latestResult.modelVersion,
       createdAt: latestResult.createdAt,
       isCached: true,
@@ -122,14 +157,16 @@ const getLatestUserRisk = asyncHandler(async (req, res) => {
     userId: req.user.id,
     type: "risk_classification",
     output: {
+      hasData: true,
       predicted_class: mlOutput.predicted_class,
       probabilities: mlOutput.probabilities,
       risk_score: mlOutput.risk_score,
       top_contributing_features: mlOutput.top_contributing_features,
       recommendations: mlOutput.recommendations,
       input_features: riskInput,
-      has_transactions: transactions.length > 0,
+      has_transactions: true,
       total_transactions: transactions.length,
+      transactionFingerprint: currentFingerprint,
       source: mlOutput.source || "python-ml",
       warning: mlOutput.warning,
     },
@@ -168,6 +205,7 @@ const detectUserAnomalies = asyncHandler(async (req, res) => {
   if (!transactions || transactions.length === 0) {
     return res.status(200).json({
       success: true,
+      hasData: false,
       count: 0,
       total_analyzed: 0,
       anomalies: [],
@@ -241,6 +279,7 @@ const detectUserAnomalies = asyncHandler(async (req, res) => {
 
   return res.status(200).json({
     success: true,
+    hasData: true,
     method: mlResult.method || "IsolationForest",
     total_analyzed: transactions.length,
     count: currentFlagged.length,
@@ -257,13 +296,18 @@ const detectUserAnomalies = asyncHandler(async (req, res) => {
  */
 const getUserAnomalies = asyncHandler(async (req, res) => {
   const userId = req.user.id;
-  const flagged = await Transaction.find({
-    userId,
-    isAnomaly: true,
-  }).sort({ date: -1, anomalyScore: -1 }).lean();
+  const [totalTransactions, flagged] = await Promise.all([
+    Transaction.countDocuments({ userId }),
+    Transaction.find({
+      userId,
+      isAnomaly: true,
+    }).sort({ date: -1, anomalyScore: -1 }).lean(),
+  ]);
 
   return res.status(200).json({
     success: true,
+    hasData: totalTransactions > 0,
+    transactionCount: totalTransactions,
     count: flagged.length,
     anomalies: flagged,
   });
@@ -278,15 +322,36 @@ const getUserForecast = asyncHandler(async (req, res) => {
   const userId = req.user.id;
   const transactions = await Transaction.find({ userId }).sort({ date: 1 }).lean();
 
+  if (!transactions || transactions.length === 0) {
+    return res.status(200).json({
+      success: true,
+      data: {
+        hasData: false,
+        predictions: [],
+        historical_series: [],
+        historical_months_count: 0,
+        forecast_horizon: 3,
+        metrics: null,
+        is_low_confidence: true,
+        transactionCount: 0,
+      },
+    });
+  }
+
   const features = computeFinancialFeatures(transactions);
   const monthlySeries = features.monthlyBreakdown || [];
 
   const forecastResult = await requestSpendingForecast(monthlySeries);
+  const outputPayload = {
+    hasData: true,
+    transactionCount: transactions.length,
+    ...forecastResult,
+  };
 
   const storedResult = await ModelResult.create({
     userId,
     type: "spending_forecast",
-    output: forecastResult,
+    output: outputPayload,
     modelVersion: forecastResult.model_version || "forecast-v1.0",
   });
 

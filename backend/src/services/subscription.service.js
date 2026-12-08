@@ -1,11 +1,36 @@
 const Transaction = require("../models/Transaction");
 
+const NON_SUBSCRIPTION_CATEGORIES = new Set([
+  "housing",
+  "rent",
+  "loans",
+  "loan",
+  "debt",
+  "emi",
+  "food",
+  "groceries",
+  "grocery",
+  "dining",
+  "transportation",
+  "transport",
+  "fuel",
+  "utilities",
+  "utility",
+  "travel",
+]);
+
+const NON_SUBSCRIPTION_TITLE_HINTS =
+  /\b(house rent|rent|emi|loan|repayment|electricity|water bill|gas bill|fuel|petrol|diesel|metro card|grocer(y|ies))\b/i;
+
+const SUBSCRIPTION_TITLE_HINTS =
+  /\b(subscription|monthly|sub|plan|membership|autopay|auto-debit|recurring|gym|ott|music|cloud|software)\b/i;
+
 /**
  * Normalizes merchant/subscription names from transaction titles
  * e.g., "Netflix Premium Subscription" -> "Netflix"
  */
 function normalizeSubscriptionTitle(rawTitle = "") {
-  let title = String(rawTitle).trim();
+  const title = String(rawTitle).trim();
 
   // Common subscription synonyms, domain extensions, and noise words
   const noise = [
@@ -24,17 +49,107 @@ function normalizeSubscriptionTitle(rawTitle = "") {
   return cleaned.length > 2 ? cleaned : title;
 }
 
+function hasRegularMonthlyCadence(intervals) {
+  if (!intervals || intervals.length === 0) return false;
+  // Every consecutive interval must fall within standard monthly billing bounds (25-35 days)
+  if (intervals.some((d) => d < 25 || d > 35)) return false;
+
+  if (intervals.length >= 2) {
+    const mean = intervals.reduce((sum, d) => sum + d, 0) / intervals.length;
+    const variance =
+      intervals.reduce((sum, d) => sum + (d - mean) ** 2, 0) / intervals.length;
+    const std = Math.sqrt(variance);
+    if (std > 4.5) return false;
+  }
+
+  return true;
+}
+
+function hasConsistentSubscriptionAmounts(amounts, titles = [], category = "") {
+  if (!amounts || amounts.length < 2) return false;
+
+  const mean = amounts.reduce((sum, a) => sum + a, 0) / amounts.length;
+  const minAmt = Math.min(...amounts);
+  const maxAmt = Math.max(...amounts);
+
+  // Fixed recurring amount (allowing tiny <= 2% or ₹1 rounding variance)
+  if (maxAmt - minAmt <= Math.max(1, mean * 0.02)) {
+    return true;
+  }
+
+  // Check for monotonic step changes (e.g. a price hike from 499 -> 649)
+  const nonZeroDiffs = [];
+  for (let i = 1; i < amounts.length; i++) {
+    const diff = amounts[i] - amounts[i - 1];
+    if (Math.abs(diff) > Math.max(1, amounts[i - 1] * 0.01)) {
+      nonZeroDiffs.push(diff);
+    }
+  }
+
+  if (nonZeroDiffs.length === 0) return true;
+
+  const allUp = nonZeroDiffs.every((d) => d > 0);
+  const allDown = nonZeroDiffs.every((d) => d < 0);
+  if (!allUp && !allDown) {
+    return false;
+  }
+
+  if (amounts.length === 2) {
+    const catLower = String(category || "").trim().toLowerCase();
+    const hasHint =
+      catLower === "subscriptions" ||
+      catLower === "subscription" ||
+      catLower === "software" ||
+      titles.some((t) => SUBSCRIPTION_TITLE_HINTS.test(t));
+    const relChange = Math.abs(amounts[1] - amounts[0]) / Math.max(1, amounts[0]);
+    return hasHint && relChange <= 0.5;
+  }
+
+  // Require piecewise-constant plateaus: at most 1 step change for 3-4 charges, or 2 for 5+
+  const maxAllowedSteps = amounts.length >= 5 ? 2 : 1;
+  return nonZeroDiffs.length <= maxAllowedSteps;
+}
+
+function isEssentialOrFixedObligation(category = "", titles = []) {
+  const catLower = String(category || "").trim().toLowerCase();
+  if (NON_SUBSCRIPTION_CATEGORIES.has(catLower)) {
+    return true;
+  }
+  return titles.some((t) => NON_SUBSCRIPTION_TITLE_HINTS.test(t));
+}
+
+function computePriceChange(txList) {
+  const latestTx = txList[txList.length - 1];
+  for (let i = txList.length - 2; i >= 0; i--) {
+    if (Math.abs(txList[i].amount - latestTx.amount) > 0.01) {
+      const previousAmount = txList[i].amount;
+      const delta = Number((latestTx.amount - previousAmount).toFixed(2));
+      const percent = Number(((delta / previousAmount) * 100).toFixed(1));
+      return {
+        hasChanged: true,
+        previousAmount,
+        currentAmount: latestTx.amount,
+        delta,
+        percent,
+        direction: delta > 0 ? "increased" : "decreased",
+      };
+    }
+  }
+  return null;
+}
+
 /**
  * Analyzes an array of expense transactions to detect recurring monthly subscriptions and price creep.
  * Pure function: Zero mutations to transaction data.
  *
  * @param {Array} transactions - Array of transaction objects
- * @returns {Object} Detected subscriptions, totals, and prescriptive insights
+ * @returns {Object} Detected subscriptions, recurring bills, totals, and prescriptive insights
  */
 function detectSubscriptions(transactions = []) {
   if (!Array.isArray(transactions) || transactions.length === 0) {
     return {
       subscriptions: [],
+      recurringBills: [],
       totalMonthlyCommitment: 0,
       totalAnnualCommitment: 0,
       subscriptionCount: 0,
@@ -42,10 +157,14 @@ function detectSubscriptions(transactions = []) {
     };
   }
 
-  // Filter only valid expense transactions with dates
-  const expenses = transactions.filter(
-    (tx) => tx && tx.type === "expense" && Number(tx.amount) > 0 && tx.date
-  );
+  // Filter only valid expense transactions with valid dates
+  const expenses = transactions.filter((tx) => {
+    if (!tx || tx.type !== "expense" || Number(tx.amount) <= 0 || !tx.date) {
+      return false;
+    }
+    const parsedDate = new Date(tx.date);
+    return !Number.isNaN(parsedDate.getTime());
+  });
 
   // Group by normalized title
   const groups = {};
@@ -63,11 +182,12 @@ function detectSubscriptions(transactions = []) {
     groups[normKey].transactions.push({
       date: new Date(tx.date),
       amount: Number(tx.amount),
-      title: tx.title,
+      title: rawTitle,
     });
   }
 
   const detected = [];
+  const recurringBills = [];
 
   for (const [key, group] of Object.entries(groups)) {
     const txList = group.transactions;
@@ -85,57 +205,49 @@ function detectSubscriptions(transactions = []) {
       intervals.push(diffDays);
     }
 
+    if (!hasRegularMonthlyCadence(intervals)) continue;
+
+    const amounts = txList.map((t) => t.amount);
+    const titles = txList.map((t) => t.title);
+
+    if (!hasConsistentSubscriptionAmounts(amounts, titles, group.category)) {
+      continue;
+    }
+
     const avgInterval =
       intervals.reduce((sum, d) => sum + d, 0) / intervals.length;
+    const latestTx = txList[txList.length - 1];
+    const monthlyAmount = latestTx.amount;
+    const annualAmount = monthlyAmount * 12;
+    const priceChange = computePriceChange(txList);
 
-    // Standard monthly recurring interval is roughly 20 to 45 days
-    const isMonthlyCadence = avgInterval >= 18 && avgInterval <= 45;
+    // Estimate next billing date (latestDate + 30 days)
+    const nextDate = new Date(latestTx.date);
+    nextDate.setUTCDate(nextDate.getUTCDate() + 30);
 
-    // If matches recurring monthly cadence or repeated 3+ times with consistent pricing
-    if (isMonthlyCadence || (txList.length >= 3 && avgInterval <= 65)) {
-      const latestTx = txList[txList.length - 1];
-      const earliestTx = txList[0];
-      const monthlyAmount = latestTx.amount;
-      const annualAmount = monthlyAmount * 12;
+    const entry = {
+      id: key,
+      name: group.displayName,
+      category: group.category,
+      monthlyAmount,
+      annualAmount,
+      occurrences: txList.length,
+      averageIntervalDays: Math.round(avgInterval),
+      lastChargedDate: latestTx.date.toISOString().split("T")[0],
+      nextEstimatedDate: nextDate.toISOString().split("T")[0],
+      priceChange,
+    };
 
-      // Price Creep Detection (Compare earliest recorded amount vs latest)
-      let priceChange = null;
-      if (Math.abs(latestTx.amount - earliestTx.amount) > 0) {
-        const delta = latestTx.amount - earliestTx.amount;
-        const percent = Number(
-          ((delta / earliestTx.amount) * 100).toFixed(1)
-        );
-        priceChange = {
-          hasChanged: true,
-          previousAmount: earliestTx.amount,
-          currentAmount: latestTx.amount,
-          delta,
-          percent,
-          direction: delta > 0 ? "increased" : "decreased",
-        };
-      }
-
-      // Estimate next billing date (latestDate + 30 days)
-      const nextDate = new Date(latestTx.date);
-      nextDate.setDate(nextDate.getDate() + 30);
-
-      detected.push({
-        id: key,
-        name: group.displayName,
-        category: group.category,
-        monthlyAmount,
-        annualAmount,
-        occurrences: txList.length,
-        averageIntervalDays: Math.round(avgInterval),
-        lastChargedDate: latestTx.date.toISOString().split("T")[0],
-        nextEstimatedDate: nextDate.toISOString().split("T")[0],
-        priceChange,
-      });
+    if (isEssentialOrFixedObligation(group.category, titles)) {
+      recurringBills.push(entry);
+    } else {
+      detected.push(entry);
     }
   }
 
   // Sort by highest monthly cost first
   detected.sort((a, b) => b.monthlyAmount - a.monthlyAmount);
+  recurringBills.sort((a, b) => b.monthlyAmount - a.monthlyAmount);
 
   const totalMonthlyCommitment = detected.reduce(
     (sum, s) => sum + s.monthlyAmount,
@@ -162,7 +274,9 @@ function detectSubscriptions(transactions = []) {
           type: "warning",
           text: `Price Creep Alert: "${h.name}" increased by +₹${h.priceChange.delta.toLocaleString(
             "en-IN"
-          )} (${h.priceChange.percent}%) compared to your earliest recorded charge.`,
+          )} (${h.priceChange.percent}%) compared to your previous price of ₹${h.priceChange.previousAmount.toLocaleString(
+            "en-IN"
+          )}.`,
         });
       });
     }
@@ -177,6 +291,7 @@ function detectSubscriptions(transactions = []) {
 
   return {
     subscriptions: detected,
+    recurringBills,
     totalMonthlyCommitment,
     totalAnnualCommitment,
     subscriptionCount: detected.length,

@@ -13,6 +13,7 @@ import {
 } from "recharts";
 import Navbar from "../components/layout/Navbar";
 import Sidebar from "../components/layout/Sidebar";
+import EmptyState from "../components/ui/EmptyState";
 import { getSpendingForecast } from "../services/api";
 import {
   formatCurrencyINR,
@@ -101,6 +102,12 @@ function Forecast() {
     [avgHistoricalSpend, nextMonthSpend]
   );
 
+  const hasForecastData = Boolean(
+    forecastData &&
+      forecastData.hasData !== false &&
+      (history.length > 0 || predictions.length > 0)
+  );
+
   return (
     <div className="app-shell">
       <Sidebar />
@@ -119,14 +126,16 @@ function Forecast() {
               </p>
             </div>
             <div style={{ display: "flex", gap: "10px", alignSelf: "flex-start" }}>
-              <button
-                onClick={() => loadData(true)}
-                disabled={refreshing || loading}
-                className="secondary-btn"
-                style={{ cursor: refreshing ? "wait" : "pointer" }}
-              >
-                {refreshing ? "Forecasting..." : "↻ Recalculate Forecast"}
-              </button>
+              {hasForecastData && (
+                <button
+                  onClick={() => loadData(true)}
+                  disabled={refreshing || loading}
+                  className="secondary-btn"
+                  style={{ cursor: refreshing ? "wait" : "pointer" }}
+                >
+                  {refreshing ? "Forecasting..." : "↻ Recalculate Forecast"}
+                </button>
+              )}
               <Link to="/" className="secondary-btn" style={{ textDecoration: "none" }}>
                 ← Dashboard
               </Link>
@@ -134,7 +143,7 @@ function Forecast() {
           </div>
 
           {/* Low Confidence Warning Banner */}
-          {isLowConfidence && (
+          {!loading && hasForecastData && isLowConfidence && (
             <div
               className="warning-banner"
               role="alert"
@@ -175,7 +184,17 @@ function Forecast() {
             </div>
           )}
 
-          {!loading && !error && (
+          {!loading && !error && !hasForecastData && (
+            <EmptyState
+              icon="📈"
+              title="No data yet"
+              description="No data yet. Upload a bank statement CSV to generate your 3-month spending and cash-flow forecast."
+              actionLabel="Upload CSV"
+              actionHref="/upload"
+            />
+          )}
+
+          {!loading && !error && hasForecastData && (
             <>
               {/* Stat Cards Overview */}
               <div

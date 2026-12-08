@@ -193,22 +193,21 @@ function SpendingBreakdown() {
 
           {error && <ErrorBanner message={error} onRetry={() => fetchTransactions(true)} />}
 
-          {/* URL Synced KPI Cards */}
-          <KpiFilterGrid
-            transactions={transactions}
-            availableCategories={availableCategories}
-          />
-
           {transactions.length === 0 ? (
             <EmptyState
               icon="📊"
-              title="No transactions logged yet"
-              description="Upload a CSV statement or add records to unlock deep merchant analysis, category distribution, and timeline curves."
-              actionLabel="Upload Bank CSV"
+              title="No data yet"
+              description="Upload a bank statement CSV or add records to unlock merchant analysis, category distribution, and timeline curves."
+              actionLabel="Upload CSV"
               actionHref="/upload"
             />
           ) : (
             <>
+              {/* URL Synced KPI Cards */}
+              <KpiFilterGrid
+                transactions={transactions}
+                availableCategories={availableCategories}
+              />
               {/* Highlight Stats Row */}
               <div
                 style={{

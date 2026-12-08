@@ -116,4 +116,27 @@ describe("ClusterInsights Page Component", () => {
       expect(screen.getByText(/K-Means service offline/i)).toBeInTheDocument();
     });
   });
+
+  it("renders empty state with Upload CSV CTA when hasData is false", async () => {
+    api.getUserSegmentation.mockResolvedValue({
+      success: true,
+      hasData: false,
+      transactionCount: 0,
+      features: null,
+      segmentation: null,
+    });
+
+    render(
+      <MemoryRouter>
+        <ClusterInsights />
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText(/no transaction data recorded yet/i)).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /upload csv/i })).toBeInTheDocument();
+    });
+
+    expect(screen.queryByText(/your behavioral archetype/i)).not.toBeInTheDocument();
+  });
 });

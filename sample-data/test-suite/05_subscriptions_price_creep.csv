@@ -1,0 +1,69 @@
+date,title,merchant,amount,type,category
+2026-07-01,Salary Credit - Infosys,Infosys Ltd,70000,income,Salary
+2026-07-02,House Rent,Landlord - R Sharma,16000,expense,Housing
+2026-07-05,Electricity Bill BSES,BSES,2037,expense,Utilities
+2026-07-06,Mobile Recharge Jio,Jio,599,expense,Utilities
+2026-07-03,BigBasket Order,BigBasket,1124,expense,Food
+2026-07-07,Swiggy Order,Swiggy,688,expense,Food
+2026-07-11,Zomato Order,Zomato,462,expense,Food
+2026-07-15,D-Mart Order,D-Mart,946,expense,Food
+2026-07-19,Cafe Coffee Day Order,Cafe Coffee Day,1301,expense,Food
+2026-07-23,Barbeque Nation Order,Barbeque Nation,1053,expense,Food
+2026-07-10,Metro Card Recharge,DMRC,1000,expense,Transportation
+2026-07-15,Fuel - Indian Oil,Indian Oil,1986,expense,Transportation
+2026-07-20,Amazon Shopping,Amazon,1438,expense,Shopping
+2026-07-22,Movie - PVR,PVR,744,expense,Entertainment
+2026-07-11,Netflix Premium Subscription,Netflix,499,expense,Entertainment
+2026-07-13,Spotify Monthly,Spotify,119,expense,Entertainment
+2026-07-16,Cult.fit Gym Membership,Cult.fit,1500,expense,Healthcare
+2026-08-01,Salary Credit - Infosys,Infosys Ltd,70000,income,Salary
+2026-08-02,House Rent,Landlord - R Sharma,16000,expense,Housing
+2026-08-05,Electricity Bill BSES,BSES,1804,expense,Utilities
+2026-08-06,Mobile Recharge Jio,Jio,599,expense,Utilities
+2026-08-03,BigBasket Order,BigBasket,599,expense,Food
+2026-08-07,Swiggy Order,Swiggy,879,expense,Food
+2026-08-11,Zomato Order,Zomato,997,expense,Food
+2026-08-15,D-Mart Order,D-Mart,828,expense,Food
+2026-08-19,Cafe Coffee Day Order,Cafe Coffee Day,1074,expense,Food
+2026-08-23,Barbeque Nation Order,Barbeque Nation,1029,expense,Food
+2026-08-10,Metro Card Recharge,DMRC,1000,expense,Transportation
+2026-08-15,Fuel - Indian Oil,Indian Oil,2126,expense,Transportation
+2026-08-20,Amazon Shopping,Amazon,1157,expense,Shopping
+2026-08-22,Movie - PVR,PVR,863,expense,Entertainment
+2026-08-11,Netflix Premium Subscription,Netflix,499,expense,Entertainment
+2026-08-13,Spotify Monthly,Spotify,119,expense,Entertainment
+2026-08-16,Cult.fit Gym Membership,Cult.fit,1500,expense,Healthcare
+2026-09-01,Salary Credit - Infosys,Infosys Ltd,70000,income,Salary
+2026-09-02,House Rent,Landlord - R Sharma,16000,expense,Housing
+2026-09-05,Electricity Bill BSES,BSES,1855,expense,Utilities
+2026-09-06,Mobile Recharge Jio,Jio,599,expense,Utilities
+2026-09-03,BigBasket Order,BigBasket,917,expense,Food
+2026-09-07,Swiggy Order,Swiggy,1371,expense,Food
+2026-09-11,Zomato Order,Zomato,1341,expense,Food
+2026-09-15,D-Mart Order,D-Mart,1248,expense,Food
+2026-09-19,Cafe Coffee Day Order,Cafe Coffee Day,1345,expense,Food
+2026-09-23,Barbeque Nation Order,Barbeque Nation,1146,expense,Food
+2026-09-10,Metro Card Recharge,DMRC,1000,expense,Transportation
+2026-09-15,Fuel - Indian Oil,Indian Oil,2372,expense,Transportation
+2026-09-20,Amazon Shopping,Amazon,1703,expense,Shopping
+2026-09-22,Movie - PVR,PVR,803,expense,Entertainment
+2026-09-11,Netflix Premium Subscription,Netflix,649,expense,Entertainment
+2026-09-13,Spotify Monthly,Spotify,119,expense,Entertainment
+2026-09-16,Cult.fit Gym Membership,Cult.fit,1500,expense,Healthcare
+2026-10-01,Salary Credit - Infosys,Infosys Ltd,70000,income,Salary
+2026-10-02,House Rent,Landlord - R Sharma,16000,expense,Housing
+2026-10-05,Electricity Bill BSES,BSES,2208,expense,Utilities
+2026-10-06,Mobile Recharge Jio,Jio,599,expense,Utilities
+2026-10-03,BigBasket Order,BigBasket,853,expense,Food
+2026-10-07,Swiggy Order,Swiggy,556,expense,Food
+2026-10-11,Zomato Order,Zomato,943,expense,Food
+2026-10-15,D-Mart Order,D-Mart,1099,expense,Food
+2026-10-19,Cafe Coffee Day Order,Cafe Coffee Day,860,expense,Food
+2026-10-23,Barbeque Nation Order,Barbeque Nation,513,expense,Food
+2026-10-10,Metro Card Recharge,DMRC,1000,expense,Transportation
+2026-10-15,Fuel - Indian Oil,Indian Oil,1995,expense,Transportation
+2026-10-20,Amazon Shopping,Amazon,1037,expense,Shopping
+2026-10-22,Movie - PVR,PVR,706,expense,Entertainment
+2026-10-11,Netflix Premium Subscription,Netflix,649,expense,Entertainment
+2026-10-13,Spotify Monthly,Spotify,119,expense,Entertainment
+2026-10-16,Cult.fit Gym Membership,Cult.fit,1500,expense,Healthcare

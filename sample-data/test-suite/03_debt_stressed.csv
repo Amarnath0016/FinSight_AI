@@ -1,0 +1,52 @@
+date,title,merchant,amount,type,category
+2026-08-01,Salary Credit - Infosys,Infosys Ltd,50000,income,Salary
+2026-08-02,House Rent,Landlord - R Sharma,14000,expense,Housing
+2026-08-05,Electricity Bill BSES,BSES,2308,expense,Utilities
+2026-08-06,Mobile Recharge Jio,Jio,599,expense,Utilities
+2026-08-03,BigBasket Order,BigBasket,1043,expense,Food
+2026-08-07,Swiggy Order,Swiggy,1266,expense,Food
+2026-08-11,Zomato Order,Zomato,917,expense,Food
+2026-08-15,D-Mart Order,D-Mart,520,expense,Food
+2026-08-19,Cafe Coffee Day Order,Cafe Coffee Day,1310,expense,Food
+2026-08-23,Barbeque Nation Order,Barbeque Nation,545,expense,Food
+2026-08-10,Metro Card Recharge,DMRC,1000,expense,Transportation
+2026-08-15,Fuel - Indian Oil,Indian Oil,2076,expense,Transportation
+2026-08-20,Amazon Shopping,Amazon,1870,expense,Shopping
+2026-08-22,Movie - PVR,PVR,633,expense,Entertainment
+2026-08-07,Home Loan EMI HDFC,HDFC Bank,15000,emi,Loans
+2026-08-09,Personal Loan EMI Bajaj,Bajaj Finserv,8500,loan,Loans
+2026-08-12,Credit Card Repayment,HDFC Credit Card,6000,debt,Debt
+2026-09-01,Salary Credit - Infosys,Infosys Ltd,50000,income,Salary
+2026-09-02,House Rent,Landlord - R Sharma,14000,expense,Housing
+2026-09-05,Electricity Bill BSES,BSES,1862,expense,Utilities
+2026-09-06,Mobile Recharge Jio,Jio,599,expense,Utilities
+2026-09-03,BigBasket Order,BigBasket,1198,expense,Food
+2026-09-07,Swiggy Order,Swiggy,1168,expense,Food
+2026-09-11,Zomato Order,Zomato,767,expense,Food
+2026-09-15,D-Mart Order,D-Mart,1112,expense,Food
+2026-09-19,Cafe Coffee Day Order,Cafe Coffee Day,1041,expense,Food
+2026-09-23,Barbeque Nation Order,Barbeque Nation,1147,expense,Food
+2026-09-10,Metro Card Recharge,DMRC,1000,expense,Transportation
+2026-09-15,Fuel - Indian Oil,Indian Oil,2256,expense,Transportation
+2026-09-20,Amazon Shopping,Amazon,1482,expense,Shopping
+2026-09-22,Movie - PVR,PVR,797,expense,Entertainment
+2026-09-07,Home Loan EMI HDFC,HDFC Bank,15000,emi,Loans
+2026-09-09,Personal Loan EMI Bajaj,Bajaj Finserv,8500,loan,Loans
+2026-09-12,Credit Card Repayment,HDFC Credit Card,6000,debt,Debt
+2026-10-01,Salary Credit - Infosys,Infosys Ltd,50000,income,Salary
+2026-10-02,House Rent,Landlord - R Sharma,14000,expense,Housing
+2026-10-05,Electricity Bill BSES,BSES,2155,expense,Utilities
+2026-10-06,Mobile Recharge Jio,Jio,599,expense,Utilities
+2026-10-03,BigBasket Order,BigBasket,473,expense,Food
+2026-10-07,Swiggy Order,Swiggy,922,expense,Food
+2026-10-11,Zomato Order,Zomato,813,expense,Food
+2026-10-15,D-Mart Order,D-Mart,622,expense,Food
+2026-10-19,Cafe Coffee Day Order,Cafe Coffee Day,1075,expense,Food
+2026-10-23,Barbeque Nation Order,Barbeque Nation,569,expense,Food
+2026-10-10,Metro Card Recharge,DMRC,1000,expense,Transportation
+2026-10-15,Fuel - Indian Oil,Indian Oil,2305,expense,Transportation
+2026-10-20,Amazon Shopping,Amazon,1020,expense,Shopping
+2026-10-22,Movie - PVR,PVR,711,expense,Entertainment
+2026-10-07,Home Loan EMI HDFC,HDFC Bank,15000,emi,Loans
+2026-10-09,Personal Loan EMI Bajaj,Bajaj Finserv,8500,loan,Loans
+2026-10-12,Credit Card Repayment,HDFC Credit Card,6000,debt,Debt

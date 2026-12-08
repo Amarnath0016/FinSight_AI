@@ -17,6 +17,9 @@ const getUserSegmentation = asyncHandler(async (req, res) => {
     return res.status(200).json({
       success: true,
       hasData: false,
+      transactionCount: 0,
+      features: null,
+      segmentation: null,
       message: "Please record or import transactions to generate your ML spending segment.",
     });
   }
@@ -27,6 +30,7 @@ const getUserSegmentation = asyncHandler(async (req, res) => {
   return res.status(200).json({
     success: true,
     hasData: true,
+    transactionCount: transactions.length,
     features,
     segmentation,
   });
@@ -34,18 +38,28 @@ const getUserSegmentation = asyncHandler(async (req, res) => {
 
 // GET /api/analytics/subscriptions
 const getSubscriptions = asyncHandler(async (req, res) => {
-  const result = await getUserSubscriptions(req.user.id);
+  const [transactionCount, result] = await Promise.all([
+    Transaction.countDocuments({ userId: req.user.id }),
+    getUserSubscriptions(req.user.id),
+  ]);
   res.status(200).json({
     success: true,
+    hasData: transactionCount > 0,
+    transactionCount,
     ...result,
   });
 });
 
 // GET /api/analytics/budget-pacing
 const getBudgetPacing = asyncHandler(async (req, res) => {
-  const result = await getUserBudgetPacing(req.user.id);
+  const [transactionCount, result] = await Promise.all([
+    Transaction.countDocuments({ userId: req.user.id }),
+    getUserBudgetPacing(req.user.id),
+  ]);
   res.status(200).json({
     success: true,
+    hasData: transactionCount > 0,
+    transactionCount,
     ...result,
   });
 });
@@ -115,6 +129,7 @@ const getMonthlyAnalytics = asyncHandler(async (req, res) => {
 
   return res.status(200).json({
     success: true,
+    hasData: results.length > 0,
     count: results.length,
     data: results,
   });
@@ -165,6 +180,7 @@ const getCategoriesAnalytics = asyncHandler(async (req, res) => {
 
   return res.status(200).json({
     success: true,
+    hasData: results.length > 0,
     count: results.length,
     data: results,
   });
@@ -232,6 +248,7 @@ const getTopMerchantsAnalytics = asyncHandler(async (req, res) => {
 
   return res.status(200).json({
     success: true,
+    hasData: results.length > 0,
     count: results.length,
     data: results,
   });

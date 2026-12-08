@@ -100,10 +100,19 @@ function Dashboard() {
 
     try {
       const data = await getTransactions();
-      setTransactions(Array.isArray(data) ? data : []);
-      loadSubscriptions();
-      loadBudgetPacing();
-      loadHealthScore();
+      const txList = Array.isArray(data) ? data : [];
+      setTransactions(txList);
+      if (txList.length === 0) {
+        setApiHealthScore({ hasData: false, score: null, transactionCount: 0, components: [] });
+        setSubscriptionsData(null);
+        setBudgetPacingData(null);
+        setSubscriptionsLoading(false);
+        setBudgetPacingLoading(false);
+      } else {
+        loadSubscriptions();
+        loadBudgetPacing();
+        loadHealthScore();
+      }
     } catch (error) {
       setTransactionsError(
         error.message || "Could not load transactions."
@@ -187,8 +196,16 @@ function Dashboard() {
 
   const categories = getUniqueCategories(transactions);
 
-  const financialHealth =
-    apiHealthScore || calculateFinancialHealth(filteredTransactions);
+  const hasTransactions = transactions.length > 0;
+  const hasHealthData =
+    hasTransactions && apiHealthScore?.hasData !== false;
+
+  const financialHealth = hasHealthData
+    ? apiHealthScore ||
+      (filteredTransactions.length > 0
+        ? calculateFinancialHealth(filteredTransactions)
+        : null)
+    : null;
 
   useEffect(() => {
     Promise.resolve().then(() => {
@@ -340,86 +357,94 @@ function Dashboard() {
             {backendError && <p role="alert">{backendError}</p>}
           </div>
 
-          <TransactionFilters
-  search={filters.search}
-  type={filters.type}
-  category={filters.category}
-  startDate={filters.startDate}
-  endDate={filters.endDate}
-  categories={categories}
-  onChange={handleFilterChange}
-  onClear={clearFilters}
-  dateError={dateError}
-/>
+          {!transactionsLoading && !transactionsError && !hasTransactions && (
+            <EmptyState
+              icon="📭"
+              title="No data yet"
+              description="No data yet. Upload a bank statement CSV to see your financial health"
+              actionLabel="Upload CSV"
+              actionHref="/upload"
+            />
+          )}
 
+          {hasTransactions && (
+            <>
+              <TransactionFilters
+                search={filters.search}
+                type={filters.type}
+                category={filters.category}
+                startDate={filters.startDate}
+                endDate={filters.endDate}
+                categories={categories}
+                onChange={handleFilterChange}
+                onClear={clearFilters}
+                dateError={dateError}
+              />
 
-
-          <div className="stats-grid">
-            {dashboardStats.map((stat) => (
-              <StatCard key={stat.label} {...stat} />
-            ))}
-          </div>
-
-          <FinancialHealthCard result={financialHealth} />
-
-          <section className="panel chart-panel">
-            <div className="panel-heading">
-              <div>
-                <h3>Income vs. expenses</h3>
-                <p className="muted">
-                  Summary of your recorded transactions
-                </p>
+              <div className="stats-grid">
+                {dashboardStats.map((stat) => (
+                  <StatCard key={stat.label} {...stat} />
+                ))}
               </div>
-            </div>
 
-            <ExpenseChart transactions={filteredTransactions} />
-          </section>
+              {financialHealth && <FinancialHealthCard result={financialHealth} />}
 
-          <CategoryExpenseChart data={categoryBreakdown} />
+              <section className="panel chart-panel">
+                <div className="panel-heading">
+                  <div>
+                    <h3>Income vs. expenses</h3>
+                    <p className="muted">
+                      Summary of your recorded transactions
+                    </p>
+                  </div>
+                </div>
 
-          <BudgetPacingCard
-            data={budgetPacingData}
-            loading={budgetPacingLoading}
-            onOpenBudgetModal={() => setIsBudgetModalOpen(true)}
-          />
+                <ExpenseChart transactions={filteredTransactions} />
+              </section>
 
-          <SubscriptionsCard
-            data={subscriptionsData}
-            loading={subscriptionsLoading}
-          />
+              <CategoryExpenseChart data={categoryBreakdown} />
+
+              <BudgetPacingCard
+                data={budgetPacingData}
+                loading={budgetPacingLoading}
+                onOpenBudgetModal={() => setIsBudgetModalOpen(true)}
+              />
+
+              <SubscriptionsCard
+                data={subscriptionsData}
+                loading={subscriptionsLoading}
+              />
+            </>
+          )}
 
           <AddTransactionForm onTransactionAdded={loadTransactions} />
 
-          <section className="transactions-section">
-            <h2>Recent Transactions</h2>
-            <p className="muted">
-              Showing {filteredTransactions.length} of {transactions.length} transactions
-            </p>
+          {hasTransactions && (
+            <section className="transactions-section">
+              <h2>Recent Transactions</h2>
+              <p className="muted">
+                Showing {filteredTransactions.length} of {transactions.length} transactions
+              </p>
 
-            {transactionsLoading && <p>Loading transactions...</p>}
+              {transactionsLoading && <p>Loading transactions...</p>}
 
-            {!transactionsLoading && transactionsError && (
-              <ErrorBanner message={transactionsError} />
-            )}
-
-            {actionError && <ErrorBanner message={actionError} />}
-
-            {!transactionsLoading &&
-              !transactionsError &&
-              filteredTransactions.length === 0 && (
-                <EmptyState
-                  icon={transactions.length === 0 ? "📭" : "🔍"}
-                  title={transactions.length === 0 ? "No transactions yet" : "No matching transactions"}
-                  description={
-                    transactions.length === 0
-                      ? "Start managing your finances by uploading a bank statement CSV or manually recording your expenses above."
-                      : "No transactions match your current search and filter criteria. Try resetting or adjusting your filters."
-                  }
-                  actionLabel={transactions.length === 0 ? "Upload Bank CSV" : "Clear Filters"}
-                  actionHref={transactions.length === 0 ? "/upload" : null}
-                  onAction={transactions.length === 0 ? null : clearFilters}
-                />
+              {!transactionsLoading && transactionsError && (
+                <ErrorBanner message={transactionsError} />
               )}
+
+              {actionError && <ErrorBanner message={actionError} />}
+
+              {!transactionsLoading &&
+                !transactionsError &&
+                filteredTransactions.length === 0 && (
+                  <EmptyState
+                    icon="🔍"
+                    title="No matching transactions"
+                    description="No transactions match your current search and filter criteria. Try resetting or adjusting your filters."
+                    actionLabel="Clear Filters"
+                    onAction={clearFilters}
+                  />
+                )}
 
             {!transactionsLoading &&
               !transactionsError &&
@@ -558,7 +583,13 @@ function Dashboard() {
                   ))}
                 </div>
               )}
-          </section>
+            </section>
+          )}
+
+          {transactionsLoading && <p>Loading transactions...</p>}
+          {!transactionsLoading && transactionsError && (
+            <ErrorBanner message={transactionsError} />
+          )}
 
           <section className="insight-panel">
             <div className="insight-symbol">✧</div>

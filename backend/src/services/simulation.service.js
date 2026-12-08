@@ -777,9 +777,30 @@ async function simulateUserTransactions(userId, adjustments = {}) {
     .sort({ date: -1 })
     .lean();
 
+  if (!transactions || transactions.length === 0) {
+    return {
+      hasData: false,
+      transactionCount: 0,
+      baseline: calculateBaselineMetrics([]),
+      simulated: null,
+      deltas: null,
+      categoryComparison: [],
+      goalFeasibility: null,
+      insights: [],
+      riskComparison: null,
+      clusterComparison: null,
+      forecastComparison: null,
+    };
+  }
+
   const baseline = calculateBaselineMetrics(transactions);
   const simResult = computeScenarioSimulation(baseline, adjustments);
-  return await enrichSimulationWithML(simResult, transactions);
+  const enriched = await enrichSimulationWithML(simResult, transactions);
+  return {
+    hasData: true,
+    transactionCount: transactions.length,
+    ...enriched,
+  };
 }
 
 module.exports = {

@@ -3,6 +3,7 @@ const Transaction = require("../models/Transaction");
 const ApiError = require("../utils/ApiError");
 const asyncHandler = require("../utils/asyncHandler");
 const { transactionSchema } = require("../validators/transaction.validator");
+const { invalidateUserDerivedData } = require("../services/derivedDataCache.service");
 
 // Helper function backed by Zod schema for test and backward compatibility
 function validateTransaction(body = {}) {
@@ -132,6 +133,7 @@ const addTransaction = asyncHandler(async (req, res) => {
   };
 
   const transaction = await Transaction.create(transactionData);
+  await invalidateUserDerivedData(req.user.id);
 
   return res.status(201).json({
     success: true,
@@ -165,6 +167,8 @@ const updateTransaction = asyncHandler(async (req, res) => {
     throw ApiError.notFound("Transaction not found");
   }
 
+  await invalidateUserDerivedData(req.user.id);
+
   return res.status(200).json({
     success: true,
     data: transaction,
@@ -185,6 +189,8 @@ const deleteTransaction = asyncHandler(async (req, res) => {
   if (!transaction) {
     throw ApiError.notFound("Transaction not found");
   }
+
+  await invalidateUserDerivedData(req.user.id);
 
   return res.status(200).json({
     success: true,

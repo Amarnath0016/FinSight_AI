@@ -39,12 +39,25 @@ export function setStoredToken(token) {
 
 export function clearStoredToken() {
   inMemoryToken = null;
+  refreshPromise = null;
   try {
     sessionStorage.removeItem(TOKEN_KEY);
     sessionStorage.removeItem("finsight_auth_user");
     localStorage.removeItem("finsight_auth_user");
   } catch {
     // sessionStorage unavailable
+  }
+}
+
+export function logoutUser() {
+  clearStoredToken();
+  try {
+    fetch(`${API_BASE_URL}/api/auth/logout`, {
+      method: "POST",
+      credentials: "include",
+    }).catch(() => {});
+  } catch {
+    // ignore network errors on logout
   }
 }
 
