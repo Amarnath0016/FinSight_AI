@@ -1,5 +1,5 @@
 import { useEffect, useState, useMemo } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import Navbar from "../components/layout/Navbar";
 import Sidebar from "../components/layout/Sidebar";
 import KpiFilterGrid from "../components/dashboard/KpiFilterGrid";
@@ -12,12 +12,64 @@ import ErrorBanner from "../components/ui/ErrorBanner";
 import Button from "../components/ui/Button";
 import { getTransactions } from "../services/api";
 import { formatCurrencyINR } from "../utils/forecastUtils";
+import {
+  calculateFinancialSummary,
+  getCategoryExpenseBreakdown,
+  formatMonthLabel,
+} from "../utils/financialAnalytics";
+
+const MONTH_REGEX = /^\d{4}-(0[1-9]|1[0-2])$/;
 
 function SpendingBreakdown() {
+  const [searchParams, setSearchParams] = useSearchParams();
   const [transactions, setTransactions] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [refreshing, setRefreshing] = useState(false);
+
+  const availableMonths = useMemo(
+    () =>
+      Array.from(
+        new Set(
+          transactions
+            .map((t) => (typeof t.date === "string" ? t.date.slice(0, 7) : ""))
+            .filter((m) => MONTH_REGEX.test(m))
+        )
+      ).sort(),
+    [transactions]
+  );
+
+  const rawUrlMonth = searchParams.get("month") || "";
+  const urlMonth = MONTH_REGEX.test(rawUrlMonth) ? rawUrlMonth : "";
+  const latestMonth =
+    availableMonths.length > 0 ? availableMonths[availableMonths.length - 1] : "";
+  const selectedMonth = urlMonth || latestMonth;
+
+  useEffect(() => {
+    if (!loading && transactions.length > 0 && latestMonth && !urlMonth) {
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          next.set("month", latestMonth);
+          return next;
+        },
+        { replace: true }
+      );
+    }
+  }, [loading, transactions.length, latestMonth, urlMonth, setSearchParams]);
+
+  function handleMonthChange(newMonth) {
+    const trimmed = typeof newMonth === "string" ? newMonth.trim() : "";
+    if (!MONTH_REGEX.test(trimmed)) return;
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.set("month", trimmed);
+        return next;
+      },
+      { replace: true }
+    );
+  }
 
   const fetchTransactions = async (isManual = false) => {
     try {
@@ -25,7 +77,7 @@ function SpendingBreakdown() {
       else setLoading(true);
       setError("");
 
-      const res = await getTransactions({ limit: 1000 });
+      const res = await getTransactions({ limit: "all" });
       setTransactions(res?.data || res?.transactions || (Array.isArray(res) ? res : []));
     } catch (err) {
       setError(err.message || "Failed to load spending transactions.");
@@ -37,7 +89,7 @@ function SpendingBreakdown() {
 
   useEffect(() => {
     let ignore = false;
-    getTransactions({ limit: 1000 })
+    getTransactions({ limit: "all" })
       .then((res) => {
         if (!ignore) {
           setTransactions(res?.data || res?.transactions || (Array.isArray(res) ? res : []));
@@ -55,48 +107,53 @@ function SpendingBreakdown() {
     };
   }, []);
 
+  const monthPrefix = selectedMonth ? `${selectedMonth}-` : "";
+  const monthScopedTransactions = useMemo(
+    () =>
+      selectedMonth
+        ? transactions.filter(
+            (tx) => typeof tx.date === "string" && tx.date.startsWith(monthPrefix)
+          )
+        : [],
+    [transactions, selectedMonth, monthPrefix]
+  );
+
+  const periodLabel = selectedMonth ? formatMonthLabel(selectedMonth, "long") : "";
+
   // Distinct category names for filter dropdown
   const availableCategories = useMemo(() => {
     const set = new Set();
-    transactions.forEach((tx) => {
+    monthScopedTransactions.forEach((tx) => {
       if (tx.category && typeof tx.category === "string" && tx.category.trim()) {
         set.add(tx.category.trim());
       }
     });
     return Array.from(set).sort();
-  }, [transactions]);
+  }, [monthScopedTransactions]);
 
-  // Category aggregate totals
+  const periodSummary = useMemo(
+    () => calculateFinancialSummary(monthScopedTransactions),
+    [monthScopedTransactions]
+  );
+
+  // Category aggregate totals (expenses only, matching Dashboard and PDF report)
   const categoryStats = useMemo(() => {
-    const map = {};
-    let totalExpense = 0;
-
-    transactions.forEach((tx) => {
-      const type = (tx.type || "expense").toLowerCase();
-      if (type === "expense" || type === "debt") {
-        const amt = Number(tx.amount) || 0;
-        const cat = tx.category || "Uncategorized";
-        map[cat] = (map[cat] || 0) + amt;
-        totalExpense += amt;
-      }
-    });
-
-    const list = Object.entries(map).map(([name, value]) => ({
-      name,
-      value: Math.round(value),
-      percentage: totalExpense > 0 ? Math.round((value / totalExpense) * 100) : 0,
+    const rawList = getCategoryExpenseBreakdown(monthScopedTransactions);
+    const totalExpense = rawList.reduce((acc, item) => acc + item.amount, 0);
+    const list = rawList.map((item) => ({
+      name: item.category,
+      value: Math.round(item.amount),
+      percentage: totalExpense > 0 ? Math.round((item.amount / totalExpense) * 100) : 0,
     }));
-
-    list.sort((a, b) => b.value - a.value);
     return { list, totalExpense };
-  }, [transactions]);
+  }, [monthScopedTransactions]);
 
   // Top Merchants aggregate totals
   const merchantStats = useMemo(() => {
     const map = {};
     let totalMerchantSpend = 0;
 
-    transactions.forEach((tx) => {
+    monthScopedTransactions.forEach((tx) => {
       const type = (tx.type || "expense").toLowerCase();
       if (type === "expense" || type === "debt") {
         const amt = Number(tx.amount) || 0;
@@ -116,7 +173,7 @@ function SpendingBreakdown() {
       allCount: list.length,
       totalSpend: totalMerchantSpend,
     };
-  }, [transactions]);
+  }, [monthScopedTransactions]);
 
   // Monthly trends (Income vs Expenses vs Net)
   const monthlyTrends = useMemo(() => {
@@ -177,7 +234,24 @@ function SpendingBreakdown() {
                 Granular expense categorization, merchant concentration analytics, and chronological outflow pacing.
               </p>
             </div>
-            <div style={{ display: "flex", gap: "10px", alignSelf: "flex-start" }}>
+            <div style={{ display: "flex", gap: "10px", alignSelf: "flex-start", alignItems: "center", flexWrap: "wrap" }}>
+              {transactions.length > 0 && selectedMonth && (
+                <input
+                  type="month"
+                  aria-label="Select month"
+                  value={selectedMonth}
+                  onChange={(e) => handleMonthChange(e.target.value)}
+                  placeholder="YYYY-MM"
+                  pattern="\d{4}-(0[1-9]|1[0-2])"
+                  style={{
+                    padding: "6px 10px",
+                    borderRadius: "6px",
+                    border: "1px solid #2d3d54",
+                    background: "#0e1727",
+                    color: "#e2e8f0",
+                  }}
+                />
+              )}
               <Button
                 variant="secondary"
                 onClick={() => fetchTransactions(true)}
@@ -185,6 +259,9 @@ function SpendingBreakdown() {
               >
                 ↻ Refresh
               </Button>
+              <Link to={selectedMonth ? `/?month=${selectedMonth}` : "/"} style={{ textDecoration: "none" }}>
+                <Button variant="outline">← Dashboard</Button>
+              </Link>
               <Link to="/transactions" style={{ textDecoration: "none" }}>
                 <Button variant="outline">View Transactions</Button>
               </Link>
@@ -201,11 +278,19 @@ function SpendingBreakdown() {
               actionLabel="Upload CSV"
               actionHref="/upload"
             />
+          ) : monthScopedTransactions.length === 0 ? (
+            <EmptyState
+              icon="📭"
+              title={`No transactions for ${periodLabel}`}
+              description={`No transactions recorded for ${periodLabel}. Pick another month or upload a CSV that includes this month.`}
+              actionLabel="Upload CSV"
+              actionHref="/upload"
+            />
           ) : (
             <>
               {/* URL Synced KPI Cards */}
               <KpiFilterGrid
-                transactions={transactions}
+                transactions={monthScopedTransactions}
                 availableCategories={availableCategories}
               />
               {/* Highlight Stats Row */}
@@ -237,7 +322,7 @@ function SpendingBreakdown() {
                     {merchantStats.allCount} Merchants
                   </div>
                   <span style={{ fontSize: "0.85rem", color: "var(--text-secondary, #95a3b8)" }}>
-                    Across {transactions.length} total entries
+                    Across {monthScopedTransactions.length} entries ({periodLabel})
                   </span>
                 </div>
 
@@ -257,13 +342,15 @@ function SpendingBreakdown() {
 
                 <div className="card" style={{ padding: "18px" }}>
                   <span className="muted" style={{ fontSize: "0.8rem", textTransform: "uppercase" }}>
-                    Total Cash Outflow
+                    Total Expenses
                   </span>
                   <div style={{ fontSize: "1.5rem", fontWeight: "700", color: "#f87171", margin: "6px 0" }}>
                     {formatCurrencyINR(categoryStats.totalExpense)}
                   </div>
                   <span style={{ fontSize: "0.85rem", color: "var(--text-secondary, #95a3b8)" }}>
-                    Includes living expenses and EMIs
+                    {periodSummary.totalDebt > 0
+                      ? `Excludes ${formatCurrencyINR(periodSummary.totalDebt)} debt/EMI payments`
+                      : `Expenses only (${periodLabel})`}
                   </span>
                 </div>
               </div>
@@ -280,19 +367,19 @@ function SpendingBreakdown() {
                 {/* Donut Chart: Category Share */}
                 <DonutChartCard
                   title="Category Expenditure Share"
-                  subtitle="Proportional breakdown across spending buckets"
+                  subtitle={`Expenses breakdown by category (${periodLabel})`}
                   data={categoryStats.list}
                   nameKey="name"
                   valueKey="value"
                   centerValue={formatCurrencyINR(categoryStats.totalExpense)}
-                  centerLabel="Total Outflow"
+                  centerLabel="Expenses"
                   height={320}
                 />
 
                 {/* Monthly Cash Flow Trend */}
                 <LineChartCard
                   title="Monthly Cash-Flow Pacing"
-                  subtitle="Inflows vs. total expenditures and net savings"
+                  subtitle="Inflows vs. total expenditures and net savings (Based on all your data)"
                   data={monthlyTrends}
                   xKey="month"
                   lines={[

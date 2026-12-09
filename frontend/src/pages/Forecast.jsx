@@ -122,7 +122,7 @@ function Forecast() {
               <p className="eyebrow">TIME-SERIES INTELLIGENCE · {modelVersion.toUpperCase()}</p>
               <h2>Spending & Cash-Flow Forecast</h2>
               <p className="muted">
-                3-month predictive cash-flow forecasting with out-of-sample holdout backtesting and 95% statistical confidence intervals.
+                3-month predictive cash-flow forecasting with out-of-sample holdout backtesting and 95% statistical confidence intervals. Based on all your data.
               </p>
             </div>
             <div style={{ display: "flex", gap: "10px", alignSelf: "flex-start" }}>

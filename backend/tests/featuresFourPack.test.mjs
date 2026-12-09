@@ -212,6 +212,11 @@ test("Monthly PDF report: auth, validation, 404 empty month, and valid PDF downl
   const unauth = await request(app).get("/api/reports/monthly?month=2026-10");
   assert.equal(unauth.status, 401);
 
+  const missingMonth = await request(app)
+    .get("/api/reports/monthly")
+    .set("Authorization", `Bearer ${tokenA}`);
+  assert.equal(missingMonth.status, 400);
+
   const badMonth = await request(app)
     .get("/api/reports/monthly?month=invalid")
     .set("Authorization", `Bearer ${tokenA}`);
@@ -247,6 +252,32 @@ test("Monthly PDF report: auth, validation, 404 empty month, and valid PDF downl
     },
   ]);
 
+  // Isolation: User B cannot access User A's October transactions in User B's report, and gets 404 for User A's exclusive month
+  await Transaction.create({
+    userId: userAId,
+    title: "User A Exclusive Bonus",
+    amount: 5000,
+    type: "income",
+    category: "Salary",
+    date: "2025-11-10",
+  });
+  const userBIsolation = await request(app)
+    .get("/api/reports/monthly?month=2025-11")
+    .set("Authorization", `Bearer ${tokenB}`);
+  assert.equal(userBIsolation.status, 404);
+
+  const userBOctReport = await request(app)
+    .get("/api/reports/monthly?month=2026-10")
+    .set("Authorization", `Bearer ${tokenB}`)
+    .buffer(true)
+    .parse((res, cb) => {
+      const chunks = [];
+      res.on("data", (c) => chunks.push(c));
+      res.on("end", () => cb(null, Buffer.concat(chunks)));
+    });
+  assert.equal(userBOctReport.status, 200);
+  assert.equal(userBOctReport.body.toString("latin1").includes("Luxury Watch Spike"), false);
+
   const pdfRes = await request(app)
     .get("/api/reports/monthly?month=2026-10")
     .set("Authorization", `Bearer ${tokenA}`)
@@ -265,6 +296,111 @@ test("Monthly PDF report: auth, validation, 404 empty month, and valid PDF downl
   assert.ok(pdfText.startsWith("%PDF-1.4"));
   assert.ok(pdfText.includes("%%EOF"));
   assert.ok(pdfText.includes("Monthly Financial Report \\(2026-10\\)"));
-  assert.ok(pdfText.includes("Top 5 Spending Categories"));
+  assert.ok(pdfText.includes("Top 5 Expense Categories"));
   assert.ok(pdfText.includes("Luxury Watch Spike"));
+  assert.ok(pdfText.includes("7. Transactions in October 2026"));
+  assert.ok(pdfText.includes("House Rent"));
+
+  const allPdfRes = await request(app)
+    .get("/api/reports/monthly?month=all")
+    .set("Authorization", `Bearer ${tokenA}`)
+    .buffer(true)
+    .parse((res, cb) => {
+      const chunks = [];
+      res.on("data", (c) => chunks.push(c));
+      res.on("end", () => cb(null, Buffer.concat(chunks)));
+    });
+
+  assert.equal(allPdfRes.status, 200);
+  assert.match(allPdfRes.headers["content-disposition"], /finsight-report-all-months\.pdf/);
+  const allPdfText = allPdfRes.body.toString("latin1");
+  assert.ok(allPdfText.includes("All Months Financial Report"));
+  assert.ok(allPdfText.includes("Month-by-Month Summary"));
+
+  // Report summary numbers match exact computed month summary (including debt and negative net/rate)
+  await Transaction.create([
+    {
+      userId: userAId,
+      title: "Aug Consulting",
+      amount: 38000,
+      type: "income",
+      category: "Salary",
+      date: "2026-08-01",
+    },
+    {
+      userId: userAId,
+      title: "Aug Medical",
+      amount: 84800,
+      type: "expense",
+      category: "Healthcare",
+      date: "2026-08-10",
+    },
+    {
+      userId: userAId,
+      title: "Aug Loan EMI",
+      amount: 5000,
+      type: "debt",
+      category: "EMI",
+      date: "2026-08-15",
+    },
+  ]);
+
+  const augPdfRes = await request(app)
+    .get("/api/reports/monthly?month=2026-08")
+    .set("Authorization", `Bearer ${tokenA}`)
+    .buffer(true)
+    .parse((res, cb) => {
+      const chunks = [];
+      res.on("data", (c) => chunks.push(c));
+      res.on("end", () => cb(null, Buffer.concat(chunks)));
+    });
+  assert.equal(augPdfRes.status, 200);
+  assert.match(augPdfRes.headers["content-disposition"], /finsight-report-2026-08\.pdf/);
+  const augPdfText = augPdfRes.body.toString("latin1");
+  assert.ok(augPdfText.includes("INR 38,000"));
+  assert.ok(augPdfText.includes("INR 84,800"));
+  assert.ok(augPdfText.includes("INR 5,000"));
+  assert.ok(augPdfText.includes("-INR 51,800"));
+  assert.ok(augPdfText.includes("-136.32%"));
+});
+
+test("Month filter: GET /api/health-score?month=YYYY-MM does not persist snapshots and budget-pacing defaults to latest expense month", async () => {
+  const HealthScore = (await import("../src/models/HealthScore.js")).default;
+  const FinancialProfile = (await import("../src/models/FinancialProfile.js")).default;
+  const scoresBefore = await HealthScore.countDocuments({ userId: userAId });
+  const profilesBefore = await FinancialProfile.countDocuments({ userId: userAId });
+
+  const octScore = await request(app)
+    .get("/api/health-score?month=2026-10")
+    .set("Authorization", `Bearer ${tokenA}`);
+  assert.equal(octScore.status, 200);
+  assert.equal(octScore.body.data.hasData, true);
+  assert.equal(octScore.body.data.month, "2026-10");
+  assert.equal(octScore.body.data.features.totalIncome, 50000);
+
+  // Scoped ?month= query must not create HealthScore or FinancialProfile rows
+  const scoresAfter = await HealthScore.countDocuments({ userId: userAId });
+  const profilesAfter = await FinancialProfile.countDocuments({ userId: userAId });
+  assert.equal(scoresAfter, scoresBefore);
+  assert.equal(profilesAfter, profilesBefore);
+
+  const emptyScore = await request(app)
+    .get("/api/health-score?month=2024-02")
+    .set("Authorization", `Bearer ${tokenA}`);
+  assert.equal(emptyScore.status, 200);
+  assert.equal(emptyScore.body.data.hasData, false);
+  assert.equal(emptyScore.body.data.transactionCount, 0);
+
+  // Omitting month defaults budget pacing to user's latest expense month (2026-10)
+  const defaultPacing = await request(app)
+    .get("/api/analytics/budget-pacing")
+    .set("Authorization", `Bearer ${tokenA}`);
+  assert.equal(defaultPacing.status, 200);
+  assert.equal(defaultPacing.body.month, "2026-10");
+
+  const pacing = await request(app)
+    .get("/api/analytics/budget-pacing?month=2026-10")
+    .set("Authorization", `Bearer ${tokenA}`);
+  assert.equal(pacing.status, 200);
+  assert.equal(pacing.body.success, true);
 });

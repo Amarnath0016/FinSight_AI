@@ -218,7 +218,7 @@ function RiskAnomalies() {
               <p className="eyebrow">SUPERVISED MACHINE LEARNING · MODEL RISK-V1.0</p>
               <h2>Financial Risk Classification & Anomalies</h2>
               <p className="muted">
-                Multi-class vulnerability detection predicting default probability and cash flow fragility across 5 engineered features.
+                Multi-class vulnerability detection predicting default probability and cash flow fragility across 5 engineered features. Based on all your data.
               </p>
             </div>
             <div style={{ display: "flex", gap: "10px", alignSelf: "flex-start" }}>

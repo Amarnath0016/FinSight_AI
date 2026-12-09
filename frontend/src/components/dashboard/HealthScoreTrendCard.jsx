@@ -23,7 +23,7 @@ function HealthScoreTrendCard({ history = [] }) {
     <div style={{ marginBottom: "20px" }}>
       <LineChartCard
         title="Health Score Trend"
-        subtitle={summarySentence}
+        subtitle={`${summarySentence} (Based on all your data)`}
         data={chartData}
         xKey="dateLabel"
         lines={[

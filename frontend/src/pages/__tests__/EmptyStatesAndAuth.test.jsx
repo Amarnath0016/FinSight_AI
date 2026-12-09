@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, fireEvent } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import SpendingBreakdown from "../SpendingBreakdown";
 import WhatIf from "../WhatIf";
@@ -100,5 +100,48 @@ describe("Empty States for SpendingBreakdown, WhatIf, and Auth Cleanup", () => {
     expect(sessionStorage.getItem("finsight_auth_token")).toBeNull();
     expect(sessionStorage.getItem("finsight_auth_user")).toBeNull();
     expect(localStorage.getItem("finsight_auth_user")).toBeNull();
+  });
+
+  it("SpendingBreakdown syncs with ?month= URL param and filters expenses/merchants to the selected period", async () => {
+    api.getTransactions.mockResolvedValue([
+      {
+        _id: "m1",
+        title: "May Dinner",
+        merchant: "Swiggy",
+        amount: 1200,
+        type: "expense",
+        category: "Food",
+        date: "2026-05-12",
+      },
+      {
+        _id: "m2",
+        title: "June Laptop",
+        merchant: "Apple",
+        amount: 90000,
+        type: "expense",
+        category: "Shopping",
+        date: "2026-06-08",
+      },
+    ]);
+
+    render(
+      <MemoryRouter initialEntries={["/spending?month=2026-05"]}>
+        <SpendingBreakdown />
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(api.getTransactions).toHaveBeenCalledWith({ limit: "all" });
+      expect(screen.getByText(/expenses only \(may 2026\)/i)).toBeInTheDocument();
+      expect(screen.getAllByText("Swiggy").length).toBeGreaterThan(0);
+    });
+    expect(screen.queryByText("Apple")).not.toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText(/select month/i), { target: { value: "2026-06" } });
+    await waitFor(() => {
+      expect(screen.getByText(/expenses only \(june 2026\)/i)).toBeInTheDocument();
+      expect(screen.getAllByText("Apple").length).toBeGreaterThan(0);
+    });
+    expect(screen.queryByText("Swiggy")).not.toBeInTheDocument();
   });
 });

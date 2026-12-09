@@ -1,4 +1,41 @@
 
+const MONTH_LONG_NAMES = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+];
+
+const MONTH_SHORT_NAMES = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+];
+
+export function formatMonthLabel(ym, style = "long") {
+  if (!ym || !/^\d{4}-\d{2}$/.test(ym)) return ym || "";
+  const [y, m] = ym.split("-").map(Number);
+  const names = style === "short" ? MONTH_SHORT_NAMES : MONTH_LONG_NAMES;
+  return `${names[m - 1] || ym} ${y}`;
+}
+
 function isValidDateString(value) {
   if (!value) return true;
 
@@ -80,10 +117,13 @@ export function calculateFinancialSummary(transactions = []) {
         return result;
       }
 
-      if (transaction.type === "income") {
+      const type = String(transaction.type || "").toLowerCase();
+      if (type === "income") {
         result.totalIncome += amount;
-      } else if (transaction.type === "expense") {
+      } else if (type === "expense") {
         result.totalExpenses += amount;
+      } else if (type === "debt") {
+        result.totalDebt += amount;
       }
 
       return result;
@@ -91,15 +131,17 @@ export function calculateFinancialSummary(transactions = []) {
     {
       totalIncome: 0,
       totalExpenses: 0,
+      totalDebt: 0,
     }
   );
 
-  const netSavings = totals.totalIncome - totals.totalExpenses;
+  const netSavings =
+    totals.totalIncome - totals.totalExpenses - totals.totalDebt;
 
   const savingsRate =
-    totals.totalIncome > 0
+    totals.totalIncome > 0 && Number.isFinite(netSavings)
       ? (netSavings / totals.totalIncome) * 100
-      : 0;
+      : null;
 
   return {
     ...totals,

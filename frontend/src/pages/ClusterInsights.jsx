@@ -225,7 +225,7 @@ function ClusterInsights() {
               <p className="eyebrow">MACHINE LEARNING INTELLIGENCE</p>
               <h2>Spending Segmentation (K-Means)</h2>
               <p className="muted">
-                Unsupervised clustering grouping your financial patterns against standard behavioral archetypes.
+                Unsupervised clustering grouping your financial patterns against standard behavioral archetypes. Based on all your data.
               </p>
             </div>
             <Link to="/" className="secondary-btn" style={{ textDecoration: "none", alignSelf: "flex-start" }}>

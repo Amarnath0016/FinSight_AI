@@ -89,8 +89,8 @@ function KpiFilterGrid({
 
     const totalOutflow = expense + debt;
     const netSavings = income - totalOutflow;
-    const savingsRate = income > 0 ? Math.round((netSavings / income) * 100) : 0;
-    const dtiRatio = income > 0 ? Math.round((debt / income) * 100) : debt > 0 ? 100 : 0;
+    const savingsRate = income > 0 ? Number(((netSavings / income) * 100).toFixed(1)) : null;
+    const dtiRatio = income > 0 ? Math.round((debt / income) * 100) : debt > 0 ? 100 : null;
 
     return {
       income,
@@ -268,14 +268,25 @@ function KpiFilterGrid({
             style={{
               fontSize: "1.7rem",
               fontWeight: "700",
-              color: kpis.savingsRate >= 20 ? "#10b981" : kpis.savingsRate >= 0 ? "#f59e0b" : "#ef4444",
+              color:
+                kpis.savingsRate === null
+                  ? "#94a3b8"
+                  : kpis.savingsRate >= 20
+                  ? "#10b981"
+                  : kpis.savingsRate >= 0
+                  ? "#f59e0b"
+                  : "#ef4444",
               margin: "6px 0",
             }}
           >
-            {kpis.savingsRate}%
+            {kpis.savingsRate === null ? "N/A" : `${kpis.savingsRate}%`}
           </div>
           <span style={{ fontSize: "0.8rem", color: "var(--text-secondary, #95a3b8)" }}>
-            {kpis.savingsRate >= 20 ? "Target (≥20%) Met" : "Below 20% benchmark"}
+            {kpis.savingsRate === null
+              ? "No income recorded in selection"
+              : kpis.savingsRate >= 20
+              ? "Target (≥20%) Met"
+              : "Below 20% benchmark"}
           </span>
         </div>
 
@@ -288,14 +299,25 @@ function KpiFilterGrid({
             style={{
               fontSize: "1.7rem",
               fontWeight: "700",
-              color: kpis.dtiRatio <= 36 ? "#10b981" : kpis.dtiRatio <= 45 ? "#f59e0b" : "#ef4444",
+              color:
+                kpis.dtiRatio === null
+                  ? "#94a3b8"
+                  : kpis.dtiRatio <= 36
+                  ? "#10b981"
+                  : kpis.dtiRatio <= 45
+                  ? "#f59e0b"
+                  : "#ef4444",
               margin: "6px 0",
             }}
           >
-            {kpis.dtiRatio}%
+            {kpis.dtiRatio === null ? "N/A" : `${kpis.dtiRatio}%`}
           </div>
           <span style={{ fontSize: "0.8rem", color: "var(--text-secondary, #95a3b8)" }}>
-            {kpis.dtiRatio <= 36 ? "Healthy cushion (≤36%)" : "Elevated debt exposure"}
+            {kpis.dtiRatio === null
+              ? "No income recorded"
+              : kpis.dtiRatio <= 36
+              ? "Healthy cushion (≤36%)"
+              : "Elevated debt exposure"}
           </span>
         </div>
 

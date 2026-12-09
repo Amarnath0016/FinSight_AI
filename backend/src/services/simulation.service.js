@@ -22,9 +22,11 @@ function calculateBaselineMetrics(transactions = []) {
       monthCount: 1,
       totalIncome: 0,
       totalExpenses: 0,
+      totalDebt: 0,
       totalSavings: 0,
       monthlyIncome: 0,
       monthlyExpenses: 0,
+      monthlyDebt: 0,
       monthlySavings: 0,
       savingsRate: 0,
       categories: [],
@@ -35,6 +37,7 @@ function calculateBaselineMetrics(transactions = []) {
 
   let totalIncome = 0;
   let totalExpenses = 0;
+  let totalDebt = 0;
   const categoryMap = {};
   let earliestDate = null;
   let latestDate = null;
@@ -54,6 +57,8 @@ function calculateBaselineMetrics(transactions = []) {
 
     if (tx.type === "income") {
       totalIncome += amt;
+    } else if (tx.type === "debt") {
+      totalDebt += amt;
     } else if (tx.type === "expense") {
       totalExpenses += amt;
       const cat = tx.category ? String(tx.category).trim() : "Uncategorized";
@@ -71,10 +76,11 @@ function calculateBaselineMetrics(transactions = []) {
     }
   }
 
-  const totalSavings = totalIncome - totalExpenses;
+  const totalSavings = totalIncome - totalExpenses - totalDebt;
   const monthlyIncome = Math.round(totalIncome / monthCount);
   const monthlyExpenses = Math.round(totalExpenses / monthCount);
-  const monthlySavings = monthlyIncome - monthlyExpenses;
+  const monthlyDebt = Math.round(totalDebt / monthCount);
+  const monthlySavings = monthlyIncome - monthlyExpenses - monthlyDebt;
   const savingsRate =
     monthlyIncome > 0
       ? Number(((monthlySavings / monthlyIncome) * 100).toFixed(1))
@@ -95,16 +101,18 @@ function calculateBaselineMetrics(transactions = []) {
     .sort((a, b) => b.monthlyAmount - a.monthlyAmount);
 
   // Health score for the normalized monthly cash flow
-  const health = calculateHealthScore(monthlyIncome, monthlyExpenses);
+  const health = calculateHealthScore(monthlyIncome, monthlyExpenses + monthlyDebt);
 
   return {
     hasData: true,
     monthCount,
     totalIncome: Math.round(totalIncome),
     totalExpenses: Math.round(totalExpenses),
+    totalDebt: Math.round(totalDebt),
     totalSavings: Math.round(totalSavings),
     monthlyIncome,
     monthlyExpenses,
+    monthlyDebt,
     monthlySavings,
     savingsRate,
     categories,

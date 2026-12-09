@@ -52,9 +52,10 @@ const getSubscriptions = asyncHandler(async (req, res) => {
 
 // GET /api/analytics/budget-pacing
 const getBudgetPacing = asyncHandler(async (req, res) => {
+  const month = req.query?.month ? String(req.query.month).trim() : null;
   const [transactionCount, result] = await Promise.all([
     Transaction.countDocuments({ userId: req.user.id }),
-    getUserBudgetPacing(req.user.id),
+    getUserBudgetPacing(req.user.id, month),
   ]);
   res.status(200).json({
     success: true,

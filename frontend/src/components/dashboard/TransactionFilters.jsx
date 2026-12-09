@@ -5,6 +5,8 @@ function TransactionFilters({
   category,
   startDate,
   endDate,
+  minDate = "",
+  maxDate = "",
   categories,
   onChange,
   onClear,
@@ -68,7 +70,8 @@ function TransactionFilters({
           <input
             type="date"
             value={startDate}
-            max={endDate || undefined}
+            min={minDate || undefined}
+            max={endDate || maxDate || undefined}
             onChange={(event) => onChange("startDate", event.target.value)}
           />
         </label>
@@ -78,7 +81,8 @@ function TransactionFilters({
           <input
             type="date"
             value={endDate}
-            min={startDate || undefined}
+            min={startDate || minDate || undefined}
+            max={maxDate || undefined}
             onChange={(event) => onChange("endDate", event.target.value)}
           />
         </label>

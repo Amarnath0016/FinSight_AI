@@ -90,23 +90,57 @@ function calculateBudgetPacing(
 }
 
 /**
- * Loads user budgets and current month's transactions to generate real-time pacing.
+ * Loads user budgets and selected/current month's transactions to generate real-time pacing.
  */
-async function getUserBudgetPacing(userId) {
+async function getUserBudgetPacing(userId, month = null) {
   const now = new Date();
-  const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
-  const endOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59, 999);
+  const currentMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+  let targetMonth =
+    month && /^\d{4}-(0[1-9]|1[0-2])$/.test(String(month).trim())
+      ? String(month).trim()
+      : null;
+
+  if (!targetMonth) {
+    const latestExpense = await Transaction.findOne({
+      userId,
+      type: "expense",
+    })
+      .sort({ date: -1 })
+      .select("date")
+      .lean();
+
+    if (latestExpense?.date && /^\d{4}-\d{2}/.test(latestExpense.date)) {
+      targetMonth = latestExpense.date.slice(0, 7);
+    } else {
+      targetMonth = currentMonth;
+    }
+  }
+
+  const [y, m] = targetMonth.split("-").map(Number);
+  const startStr = `${targetMonth}-01`;
+  const endStr = `${targetMonth}-31`;
+
+  let asOfDate = now;
+  if (targetMonth < currentMonth) {
+    asOfDate = new Date(y, m, 0); // End of historical month
+  } else if (targetMonth > currentMonth) {
+    asOfDate = new Date(y, m - 1, 1); // Start of future month
+  }
 
   const [budgets, transactions] = await Promise.all([
     Budget.find({ userId }).lean(),
     Transaction.find({
       userId,
       type: "expense",
-      date: { $gte: startOfMonth, $lte: endOfMonth },
+      date: { $gte: startStr, $lte: endStr },
     }).lean(),
   ]);
 
-  return calculateBudgetPacing(budgets, transactions, now);
+  const pacing = calculateBudgetPacing(budgets, transactions, asOfDate);
+  return {
+    month: targetMonth,
+    ...pacing,
+  };
 }
 
 module.exports = {

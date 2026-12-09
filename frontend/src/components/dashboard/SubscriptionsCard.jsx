@@ -29,7 +29,7 @@ function SubscriptionsCard({ data, loading }) {
             <h3 style={{ margin: 0, fontSize: "16px" }}>Recurring Subscriptions & Bills</h3>
           </div>
           <p className="muted" style={{ margin: "4px 0 0" }}>
-            Algorithmic recurring outflow detection with automated price-creep tracking.
+            Algorithmic recurring outflow detection with automated price-creep tracking. Based on all your data.
           </p>
         </div>
 

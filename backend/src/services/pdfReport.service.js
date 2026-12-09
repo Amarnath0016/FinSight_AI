@@ -1,7 +1,28 @@
 /**
- * Lightweight zero-dependency PDF 1.4 generator for FinSight AI monthly reports.
+ * Lightweight zero-dependency PDF 1.4 generator for FinSight AI monthly & all-months reports.
  * Uses standard Type1 Helvetica/Helvetica-Bold fonts with exact byte-offset xref table.
  */
+
+const MONTH_LONG_NAMES = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+];
+
+function formatMonthLabelUtc(ym) {
+  if (!ym || !/^\d{4}-\d{2}$/.test(ym)) return String(ym || "");
+  const [y, m] = ym.split("-").map(Number);
+  return `${MONTH_LONG_NAMES[m - 1] || ym} ${y}`;
+}
 
 function escapePdfText(text) {
   return String(text ?? "")
@@ -14,10 +35,18 @@ function escapePdfText(text) {
 
 function formatInr(amount) {
   const num = Number(amount) || 0;
-  return `INR ${num.toLocaleString("en-IN", {
+  const sign = num < 0 ? "-" : "";
+  const abs = Math.abs(num);
+  return `${sign}INR ${abs.toLocaleString("en-IN", {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   })}`;
+}
+
+function truncateCell(text, maxLen) {
+  const s = String(text || "").trim();
+  if (s.length <= maxLen) return s;
+  return `${s.slice(0, Math.max(0, maxLen - 3))}...`;
 }
 
 function wrapText(text, maxChars = 88) {
@@ -40,12 +69,11 @@ function wrapText(text, maxChars = 88) {
 }
 
 function buildPdfBufferFromLines(styledLines = []) {
-  // Page size: Letter 612 x 792 pt
   const pageWidth = 612;
   const pageHeight = 792;
-  const leftMargin = 48;
-  const topY = 744;
-  const bottomY = 54;
+  const leftMargin = 44;
+  const topY = 746;
+  const bottomY = 52;
 
   const pagesContent = [];
   let currentOps = [];
@@ -58,7 +86,7 @@ function buildPdfBufferFromLines(styledLines = []) {
   };
 
   for (const item of styledLines) {
-    const font = item.bold ? "/F2" : "/F1";
+    const font = item.bold ? "/F2" : item.mono ? "/F3" : "/F1";
     const size = item.size || 10;
     const lineHeight = item.lineHeight || Math.round(size * 1.45);
     const color = item.color || "0.10 0.14 0.22";
@@ -78,6 +106,23 @@ function buildPdfBufferFromLines(styledLines = []) {
       continue;
     }
 
+    if (item.rawLine) {
+      if (y - lineHeight < bottomY) {
+        pushPage();
+        if (item.repeatHeader) {
+          currentOps.push(
+            `BT /F3 8.5 Tf 0.20 0.25 0.35 rg 1 0 0 1 ${leftMargin} ${y} Tm (${escapePdfText(item.repeatHeader)}) Tj ET`
+          );
+          y -= 13;
+        }
+      }
+      currentOps.push(
+        `BT ${font} ${size} Tf ${color} rg 1 0 0 1 ${leftMargin} ${y} Tm (${escapePdfText(item.rawLine)}) Tj ET`
+      );
+      y -= lineHeight;
+      continue;
+    }
+
     const wrapped = wrapText(item.text || "", item.maxChars || (size >= 13 ? 72 : 90));
     for (const line of wrapped) {
       if (y - lineHeight < bottomY) {
@@ -94,26 +139,25 @@ function buildPdfBufferFromLines(styledLines = []) {
     pagesContent.push(currentOps.join("\n"));
   }
 
-  // Construct PDF objects:
-  // 1: Catalog, 2: Pages, 3: Helvetica, 4: Helvetica-Bold, then pairs of (Page, ContentStream)
+  // 1: Catalog, 2: Pages, 3: Helvetica, 4: Helvetica-Bold, 5: Courier
   const objects = [];
   const pageObjectIds = [];
 
-  // Placeholder for 1..4
   objects.push(""); // 1: Catalog
   objects.push(""); // 2: Pages
   objects.push("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"); // 3
   objects.push("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>"); // 4
+  objects.push("<< /Type /Font /Subtype /Type1 /BaseFont /Courier >>"); // 5
 
   for (let i = 0; i < pagesContent.length; i++) {
     const contentStream = pagesContent[i];
     const contentLen = Buffer.byteLength(contentStream, "latin1");
-    const pageObjId = 5 + i * 2;
+    const pageObjId = 6 + i * 2;
     const contentObjId = pageObjId + 1;
     pageObjectIds.push(pageObjId);
 
     objects.push(
-      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pageWidth} ${pageHeight}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${contentObjId} 0 R >>`
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pageWidth} ${pageHeight}] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> /Contents ${contentObjId} 0 R >>`
     );
     objects.push(
       `<< /Length ${contentLen} >>\nstream\n${contentStream}\nendstream`
@@ -125,7 +169,7 @@ function buildPdfBufferFromLines(styledLines = []) {
 
   const chunks = [];
   let offset = 0;
-  const offsets = [0]; // index 0 is free object 0
+  const offsets = [0];
 
   const header = "%PDF-1.4\n";
   chunks.push(Buffer.from(header, "latin1"));
@@ -153,30 +197,56 @@ function buildPdfBufferFromLines(styledLines = []) {
 
 function generateMonthlyReportPdf({
   month,
+  isAllMonths = false,
+  periodLabel = "",
   user = {},
   features = {},
   healthScore = {},
   topCategories = [],
+  largestExpenses = [],
   anomalies = [],
   subscriptions = [],
+  transactions = [],
   transactionCount = 0,
 }) {
+  const displayPeriod =
+    periodLabel ||
+    (isAllMonths ? "All Months (Combined)" : `${formatMonthLabelUtc(month)} (${month})`);
+
+  const savingsRateDisplay =
+    Number(features.totalIncome) > 0
+      ? `${(((Number(features.netSavings) || 0) / Number(features.totalIncome)) * 100).toFixed(2)}%`
+      : "N/A";
+
   const lines = [
     {
-      text: `FinSight AI - Monthly Financial Report (${month})`,
+      text: isAllMonths
+        ? "FinSight AI - All Months Financial Report"
+        : `FinSight AI - Monthly Financial Report (${month})`,
       bold: true,
       size: 16,
       color: "0.05 0.35 0.28",
     },
     {
-      text: `Account: ${user.name || "User"}${user.email ? ` (${user.email})` : ""} | Transactions: ${transactionCount} | Generated: ${new Date().toISOString().slice(0, 10)}`,
+      text: `Account: ${user.name || "User"}${user.email ? ` (${user.email})` : ""} | Period: ${displayPeriod} | Transactions: ${transactionCount} | Generated: ${new Date().toISOString().slice(0, 10)}`,
       size: 9,
       color: "0.35 0.42 0.52",
     },
     { rule: true },
 
-    // 1. Health Score & Pillar Breakdown
-    { text: "1. Financial Health Score & Pillar Breakdown", bold: true, size: 12 },
+    // 1. Income, Expense, Debt & Savings Summary
+    { text: "1. Cash-Flow & Savings Summary", bold: true, size: 12 },
+    { spacer: 2 },
+    { text: `  Total Income:     ${formatInr(features.totalIncome)}`, size: 10 },
+    { text: `  Total Expenses:   ${formatInr(features.totalExpense)}`, size: 10 },
+    { text: `  Debt Payments:    ${formatInr(features.totalDebt)}`, size: 10 },
+    { text: `  Net Savings:      ${formatInr(features.netSavings)}`, bold: true, size: 10 },
+    { text: `  Savings Rate:     ${savingsRateDisplay}`, size: 10 },
+    { spacer: 6 },
+    { rule: true },
+
+    // 2. Financial Health Score & Pillar Breakdown
+    { text: "2. Financial Health Score & Pillar Breakdown", bold: true, size: 12 },
     { spacer: 2 },
     {
       text: `Overall Score: ${healthScore.totalScore ?? "N/A"} / 100 (${healthScore.label || "N/A"})`,
@@ -198,30 +268,36 @@ function generateMonthlyReportPdf({
 
   lines.push({ spacer: 6 }, { rule: true });
 
-  // 2. Income / Expense / Savings Summary
-  lines.push(
-    { text: "2. Income, Expense & Savings Summary", bold: true, size: 12 },
-    { spacer: 2 },
-    { text: `  Total Income:     ${formatInr(features.totalIncome)}`, size: 10 },
-    { text: `  Total Expenses:   ${formatInr(features.totalExpense)}`, size: 10 },
-    { text: `  Debt / EMI Paid:  ${formatInr(features.totalDebt)}`, size: 10 },
-    { text: `  Net Savings:      ${formatInr(features.netSavings)}`, bold: true, size: 10 },
-    {
-      text: `  Savings Rate:     ${((Number(features.savingsRate) || 0) * 100).toFixed(1)}%`,
-      size: 10,
-    },
-    { spacer: 6 },
-    { rule: true }
-  );
-
-  // 3. Top 5 Categories
-  lines.push({ text: "3. Top 5 Spending Categories", bold: true, size: 12 }, { spacer: 2 });
+  // 3. Top 5 Expense Categories (Expenses Only)
+  lines.push({ text: "3. Top 5 Expense Categories (Expenses Only)", bold: true, size: 12 }, { spacer: 2 });
   if (topCategories.length === 0) {
-    lines.push({ text: "  No expense or debt categories recorded for this month.", size: 10 });
+    lines.push({ text: "  No expense categories recorded for this period.", size: 10 });
   } else {
     topCategories.slice(0, 5).forEach((cat, idx) => {
       lines.push({
-        text: `  ${idx + 1}. ${cat.category}: ${formatInr(cat.amount)} (${cat.percentage}% of outflow)`,
+        text: `  ${idx + 1}. ${cat.category}: ${formatInr(cat.amount)} (${cat.percentage}% of expenses)`,
+        size: 10,
+      });
+    });
+  }
+  if (Number(features.totalDebt) > 0) {
+    lines.push({
+      text: `  Debt payments (separate from expense categories): ${formatInr(features.totalDebt)}`,
+      size: 9,
+      color: "0.35 0.42 0.52",
+    });
+  }
+
+  lines.push({ spacer: 6 }, { rule: true });
+
+  // 4. 5 Largest Expenses
+  lines.push({ text: "4. Top 5 Largest Expenses", bold: true, size: 12 }, { spacer: 2 });
+  if (largestExpenses.length === 0) {
+    lines.push({ text: "  No expenses recorded for this period.", size: 10 });
+  } else {
+    largestExpenses.slice(0, 5).forEach((tx, idx) => {
+      lines.push({
+        text: `  ${idx + 1}. ${tx.date} | ${tx.title} (${tx.category}) - ${formatInr(tx.amount)}`,
         size: 10,
       });
     });
@@ -229,12 +305,12 @@ function generateMonthlyReportPdf({
 
   lines.push({ spacer: 6 }, { rule: true });
 
-  // 4. Detected Anomalies
-  lines.push({ text: "4. Detected Spending Anomalies", bold: true, size: 12 }, { spacer: 2 });
+  // 5. Detected Spending Anomalies within Period
+  lines.push({ text: "5. Detected Spending Anomalies (Selected Period)", bold: true, size: 12 }, { spacer: 2 });
   if (anomalies.length === 0) {
-    lines.push({ text: `  No spending anomalies detected for ${month}.`, size: 10 });
+    lines.push({ text: `  No spending anomalies detected for ${displayPeriod}.`, size: 10 });
   } else {
-    anomalies.slice(0, 10).forEach((a) => {
+    anomalies.slice(0, 12).forEach((a) => {
       const scoreStr = a.anomalyScore ? ` | Score: ${a.anomalyScore}` : "";
       const reasonStr = a.anomalyReason ? ` - ${a.anomalyReason}` : "";
       lines.push({
@@ -246,21 +322,77 @@ function generateMonthlyReportPdf({
 
   lines.push({ spacer: 6 }, { rule: true });
 
-  // 5. Subscriptions
-  lines.push({ text: "5. Recurring Subscriptions", bold: true, size: 12 }, { spacer: 2 });
+  // 6. Recurring Subscriptions (All-Time History)
+  lines.push({ text: "6. Recurring Subscriptions (All-Time History)", bold: true, size: 12 }, { spacer: 2 });
   if (subscriptions.length === 0) {
     lines.push({ text: "  No recurring subscriptions detected across recorded history.", size: 10 });
   } else {
-    subscriptions.slice(0, 10).forEach((sub) => {
-      const name = sub.merchant || sub.title || "Subscription";
+    subscriptions.slice(0, 12).forEach((sub) => {
+      const name = sub.name || sub.merchant || sub.title || "Subscription";
       const amt = formatInr(sub.monthlyAmount ?? sub.estimatedMonthlyAmount ?? sub.latestAmount ?? 0);
       const freq = sub.frequency || "Monthly";
-      const creep = sub.hasPriceCreep ? " [Price increase detected]" : "";
+      const creep = sub.priceChange?.hasChanged || sub.hasPriceCreep ? " [Price change detected]" : "";
       lines.push({
         text: `  - ${name} (${freq}): ${amt}/mo${creep}`,
         size: 10,
       });
     });
+  }
+
+  lines.push({ spacer: 6 }, { rule: true });
+
+  // 7. Month-by-Month Breakdown (for month=all) OR Full Transactions Table (for specific month)
+  if (isAllMonths) {
+    const monthlyRows = Array.isArray(features.monthlyBreakdown) ? features.monthlyBreakdown : [];
+    lines.push({ text: "7. Month-by-Month Summary", bold: true, size: 12 }, { spacer: 2 });
+    if (monthlyRows.length === 0) {
+      lines.push({ text: "  No monthly breakdown available.", size: 10 });
+    } else {
+      const headerRow =
+        "Month     | Income          | Expenses        | Debt            | Net Savings";
+      const divider = "-".repeat(headerRow.length);
+      lines.push({ rawLine: headerRow, mono: true, size: 8.5, bold: false });
+      lines.push({ rawLine: divider, mono: true, size: 8.5 });
+      for (const m of monthlyRows) {
+        const line = [
+          String(m.month).padEnd(9),
+          formatInr(m.income).padStart(15),
+          formatInr(m.expense).padStart(15),
+          formatInr(m.debt).padStart(15),
+          formatInr(m.net).padStart(15),
+        ].join(" | ");
+        lines.push({ rawLine: line, mono: true, size: 8.5, repeatHeader: headerRow });
+      }
+    }
+    lines.push(
+      { spacer: 4 },
+      {
+        text: "Note: Per-transaction listing is omitted in the All Months summary. Select a specific month to download the full transaction table.",
+        size: 8.5,
+        color: "0.40 0.46 0.54",
+      }
+    );
+  } else {
+    lines.push(
+      { text: `7. Transactions in ${displayPeriod} (${transactions.length})`, bold: true, size: 12 },
+      { spacer: 2 }
+    );
+    const txHeader =
+      "Date       | Title                       | Category        | Type    | Amount";
+    const txDivider = "-".repeat(txHeader.length);
+    lines.push({ rawLine: txHeader, mono: true, size: 8.5 });
+    lines.push({ rawLine: txDivider, mono: true, size: 8.5 });
+
+    for (const tx of transactions) {
+      const rowStr = [
+        String(tx.date || "").padEnd(10),
+        truncateCell(tx.title, 27).padEnd(27),
+        truncateCell(tx.category, 15).padEnd(15),
+        String(tx.type || "expense").padEnd(7),
+        formatInr(tx.amount).padStart(14),
+      ].join(" | ");
+      lines.push({ rawLine: rowStr, mono: true, size: 8.5, repeatHeader: txHeader });
+    }
   }
 
   lines.push(
@@ -278,4 +410,5 @@ function generateMonthlyReportPdf({
 module.exports = {
   generateMonthlyReportPdf,
   buildPdfBufferFromLines,
+  formatMonthLabelUtc,
 };

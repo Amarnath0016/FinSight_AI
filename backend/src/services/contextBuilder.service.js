@@ -300,6 +300,7 @@ async function buildGroundedContext(userId, user, question = "") {
     summary: {
       totalIncome: Math.round(features.totalIncome),
       totalExpenses: Math.round(features.totalExpense),
+      totalDebt: Math.round(features.totalDebt),
       netSavings: Math.round(features.netSavings),
       savingsRate: Number((features.savingsRate * 100).toFixed(1)),
     },

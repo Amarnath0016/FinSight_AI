@@ -5,9 +5,56 @@ const asyncHandler = require("../utils/asyncHandler");
 const { computeFinancialFeatures } = require("../services/featureEngineering.service");
 const { computeHealthScore } = require("../services/healthScore.service");
 
+const MONTH_REGEX = /^\d{4}-(0[1-9]|1[0-2])$/;
+
 // GET /api/health-score (Calculate, cache in FinancialProfile, store in HealthScore, return)
 const getHealthScore = asyncHandler(async (req, res) => {
   const userId = req.user.id;
+  const requestedMonth =
+    req.query?.month && MONTH_REGEX.test(String(req.query.month).trim())
+      ? String(req.query.month).trim()
+      : null;
+
+  if (requestedMonth) {
+    const monthTransactions = await Transaction.find({
+      userId,
+      date: { $regex: new RegExp(`^${requestedMonth}-`) },
+    }).lean();
+
+    if (!monthTransactions || monthTransactions.length === 0) {
+      return res.status(200).json({
+        success: true,
+        data: {
+          hasData: false,
+          month: requestedMonth,
+          score: null,
+          label: null,
+          components: [],
+          improvementTips: [],
+          transactionCount: 0,
+        },
+      });
+    }
+
+    const features = computeFinancialFeatures(monthTransactions);
+    const healthResult = computeHealthScore(features);
+
+    return res.status(200).json({
+      success: true,
+      data: {
+        hasData: true,
+        month: requestedMonth,
+        score: healthResult.totalScore,
+        label: healthResult.label,
+        formulaVersion: healthResult.formulaVersion,
+        components: healthResult.components,
+        features,
+        explanation: healthResult.explanation,
+        improvementTips: healthResult.improvementTips,
+        transactionCount: monthTransactions.length,
+      },
+    });
+  }
 
   // 1. Fetch user transactions
   const transactions = await Transaction.find({ userId }).lean();

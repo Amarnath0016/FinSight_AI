@@ -1390,19 +1390,20 @@ paths:
   /api/reports/monthly:
     get:
       tags: [Reports]
-      summary: Download monthly financial summary as a PDF file
+      summary: Download monthly or all-months financial summary as a PDF file
       security:
         - BearerAuth: []
       parameters:
         - in: query
           name: month
-          required: false
+          required: true
           schema:
             type: string
             example: "2026-10"
+          description: Target month in YYYY-MM format, or "all" for an all-months combined report.
       responses:
         "200":
-          description: Generated PDF report file
+          description: Generated PDF report file for the requested month or all months
           content:
             application/pdf:
               schema:

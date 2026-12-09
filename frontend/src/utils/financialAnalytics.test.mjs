@@ -7,6 +7,7 @@ import {
   calculateFinancialSummary,
   getCategoryExpenseBreakdown,
   getUniqueCategories,
+  formatMonthLabel,
 } from "./financialAnalytics.js";
 
 const transactions = [
@@ -40,12 +41,32 @@ const transactions = [
   },
 ];
 
-test("calculates income, expenses, savings and savings rate", () => {
+test("calculates income, expenses, debt, net savings and savings rate", () => {
   assert.deepEqual(calculateFinancialSummary(transactions), {
     totalIncome: 40000,
     totalExpenses: 5000,
+    totalDebt: 0,
     netSavings: 35000,
     savingsRate: 87.5,
+  });
+
+  const withDebt = [
+    ...transactions,
+    {
+      _id: "tx-debt",
+      title: "Home Loan EMI",
+      amount: 10000,
+      type: "debt",
+      category: "EMI",
+      date: "2026-09-04",
+    },
+  ];
+  assert.deepEqual(calculateFinancialSummary(withDebt), {
+    totalIncome: 40000,
+    totalExpenses: 5000,
+    totalDebt: 10000,
+    netSavings: 25000,
+    savingsRate: 62.5,
   });
 });
 
@@ -108,8 +129,9 @@ test("handles an empty dataset and zero income", () => {
   assert.deepEqual(calculateFinancialSummary([]), {
     totalIncome: 0,
     totalExpenses: 0,
+    totalDebt: 0,
     netSavings: 0,
-    savingsRate: 0,
+    savingsRate: null,
   });
 
   assert.equal(
@@ -119,8 +141,13 @@ test("handles an empty dataset and zero income", () => {
         type: "expense",
       },
     ]).savingsRate,
-    0
+    null
   );
+});
+
+test("formats YYYY-MM labels in UTC without timezone shift", () => {
+  assert.equal(formatMonthLabel("2026-10", "long"), "October 2026");
+  assert.equal(formatMonthLabel("2026-03", "short"), "Mar 2026");
 });
 
 test("aggregates category totals and percentages", () => {

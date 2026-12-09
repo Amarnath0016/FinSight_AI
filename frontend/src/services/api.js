@@ -571,9 +571,11 @@ export async function getUserSubscriptions() {
   return result;
 }
 
-export async function getBudgetPacing() {
-  const response = await fetch(`${API_BASE_URL}/api/analytics/budget-pacing`, {
+export async function getBudgetPacing(month = "", options = {}) {
+  const qs = month ? `?month=${encodeURIComponent(month)}` : "";
+  const response = await fetch(`${API_BASE_URL}/api/analytics/budget-pacing${qs}`, {
     headers: getAuthHeaders(),
+    signal: options?.signal,
   });
 
   if (response.status === 401) {
@@ -651,9 +653,11 @@ export async function getTopMerchants(limit = 10) {
 
 // ----------------- Health Score API -----------------
 
-export async function getHealthScore() {
-  const response = await fetch(`${API_BASE_URL}/api/health-score`, {
+export async function getHealthScore(month = "", options = {}) {
+  const qs = month ? `?month=${encodeURIComponent(month)}` : "";
+  const response = await fetch(`${API_BASE_URL}/api/health-score${qs}`, {
     headers: getAuthHeaders(),
+    signal: options?.signal,
   });
 
   if (response.status === 401) {
@@ -670,9 +674,10 @@ export async function getHealthScore() {
   return result.data;
 }
 
-export async function getHealthScoreHistory() {
+export async function getHealthScoreHistory(options = {}) {
   const response = await fetch(`${API_BASE_URL}/api/health-score/history`, {
     headers: getAuthHeaders(),
+    signal: options?.signal,
   });
 
   if (response.status === 401) {
@@ -689,9 +694,10 @@ export async function getHealthScoreHistory() {
   return result.data || [];
 }
 
-export async function getBudgets() {
+export async function getBudgets(options = {}) {
   const response = await fetch(`${API_BASE_URL}/api/budgets`, {
     headers: getAuthHeaders(),
+    signal: options?.signal,
   });
 
   if (response.status === 401) {
@@ -996,8 +1002,9 @@ export async function clearDemoData() {
 
 // ----------------- Monthly PDF Report API -----------------
 
-export async function downloadMonthlyReport(month) {
-  const qs = month ? `?month=${encodeURIComponent(month)}` : "";
+export async function downloadMonthlyReport(month = "all") {
+  const period = month && String(month).trim() ? String(month).trim() : "all";
+  const qs = `?month=${encodeURIComponent(period)}`;
   const token = getStoredToken();
   const response = await fetch(`${API_BASE_URL}/api/reports/monthly${qs}`, {
     headers: token ? { Authorization: `Bearer ${token}` } : {},
@@ -1010,7 +1017,7 @@ export async function downloadMonthlyReport(month) {
   }
 
   if (!response.ok) {
-    let message = `Failed to download monthly report (${response.status})`;
+    let message = `Failed to download report (${response.status})`;
     try {
       const errBody = await response.json();
       if (errBody?.message) message = errBody.message;
@@ -1024,7 +1031,10 @@ export async function downloadMonthlyReport(month) {
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
-  link.download = `finsight-report-${month || "monthly"}.pdf`;
+  link.download =
+    period.toLowerCase() === "all"
+      ? "finsight-report-all-months.pdf"
+      : `finsight-report-${period}.pdf`;
   document.body.appendChild(link);
   link.click();
   link.remove();

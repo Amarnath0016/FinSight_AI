@@ -3,15 +3,17 @@ import { calculateFinancialHealth } from "../utils/financialHealth.mjs";
 
 import TransactionFilters from "../components/dashboard/TransactionFilters";
 import CategoryExpenseChart from "../components/dashboard/CategoryExpenseChart";
+import { useSearchParams } from "react-router-dom";
 import {
   filterTransactions,
   calculateFinancialSummary,
   getCategoryExpenseBreakdown,
   getUniqueCategories,
+  formatMonthLabel,
 } from "../utils/financialAnalytics";
 
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import {
   checkBackendHealth,
@@ -41,6 +43,18 @@ import BudgetPacingCard from "../components/dashboard/BudgetPacingCard";
 import BudgetModal from "../components/dashboard/BudgetModal";
 import EmptyState from "../components/ui/EmptyState";
 import ErrorBanner from "../components/ui/ErrorBanner";
+
+const MONTH_REGEX = /^\d{4}-(0[1-9]|1[0-2])$/;
+
+function getMonthBounds(ym) {
+  if (!MONTH_REGEX.test(ym || "")) return { minDate: "", maxDate: "" };
+  const [year, month] = ym.split("-").map(Number);
+  const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  return {
+    minDate: `${ym}-01`,
+    maxDate: `${ym}-${String(lastDay).padStart(2, "0")}`,
+  };
+}
 
 const emptyForm = {
   title: "",
@@ -78,9 +92,16 @@ function Dashboard() {
   const [isBudgetModalOpen, setIsBudgetModalOpen] = useState(false);
   const [apiHealthScore, setApiHealthScore] = useState(null);
   const [healthHistory, setHealthHistory] = useState([]);
+  const [monthAnalyticsLoading, setMonthAnalyticsLoading] = useState(false);
   const [demoLoading, setDemoLoading] = useState(false);
-  const [reportMonth, setReportMonth] = useState(() => new Date().toISOString().slice(0, 7));
+  const [searchParams, setSearchParams] = useSearchParams();
+  const urlMonthParam = searchParams.get("month") || "";
+  const [selectedMonth, setSelectedMonth] = useState(() =>
+    MONTH_REGEX.test(urlMonthParam) ? urlMonthParam : ""
+  );
   const [reportLoading, setReportLoading] = useState(false);
+  const monthAbortRef = useRef(null);
+  const monthRequestSeqRef = useRef(0);
 
   const dateError =
     filters.startDate &&
@@ -108,30 +129,62 @@ function Dashboard() {
     setTransactionsError("");
 
     try {
-      const data = await getTransactions();
+      const data = await getTransactions({ limit: "all" });
       const txList = Array.isArray(data) ? data : [];
       setTransactions(txList);
       if (txList.length === 0) {
+        if (monthAbortRef.current) monthAbortRef.current.abort();
+        monthRequestSeqRef.current += 1;
+        setSelectedMonth("");
+        setSearchParams(
+          (prev) => {
+            if (!prev.has("month")) return prev;
+            const next = new URLSearchParams(prev);
+            next.delete("month");
+            return next;
+          },
+          { replace: true }
+        );
         setApiHealthScore({ hasData: false, score: null, transactionCount: 0, components: [] });
         setHealthHistory([]);
         setSubscriptionsData(null);
         setBudgetPacingData(null);
         setSubscriptionsLoading(false);
         setBudgetPacingLoading(false);
+        setMonthAnalyticsLoading(false);
       } else {
         const months = Array.from(
           new Set(
             txList
               .map((t) => (typeof t.date === "string" ? t.date.slice(0, 7) : ""))
-              .filter((m) => /^\d{4}-\d{2}$/.test(m))
+              .filter((m) => MONTH_REGEX.test(m))
           )
         ).sort();
-        if (months.length > 0 && !months.includes(reportMonth)) {
-          setReportMonth(months[months.length - 1]);
+
+        const latestMonth = months.length > 0 ? months[months.length - 1] : "";
+        const currentUrlMonth = searchParams.get("month") || "";
+        const validUrlMonth = MONTH_REGEX.test(currentUrlMonth) ? currentUrlMonth : "";
+        const validSelectedMonth = MONTH_REGEX.test(selectedMonth || "") ? selectedMonth : "";
+        const activeMonth = validUrlMonth || validSelectedMonth || latestMonth;
+
+        if (activeMonth && activeMonth !== selectedMonth) {
+          setSelectedMonth(activeMonth);
         }
+        if (activeMonth && currentUrlMonth !== activeMonth) {
+          setSearchParams(
+            (prev) => {
+              const next = new URLSearchParams(prev);
+              next.set("month", activeMonth);
+              return next;
+            },
+            { replace: true }
+          );
+        }
+
         loadSubscriptions();
-        loadBudgetPacing();
-        loadHealthScore();
+        if (activeMonth) {
+          loadMonthAnalytics(activeMonth);
+        }
       }
     } catch (error) {
       setTransactionsError(
@@ -142,17 +195,83 @@ function Dashboard() {
     }
   }
 
-  async function loadHealthScore() {
-    try {
-      const score = await getHealthScore();
-      setApiHealthScore(score);
-      if (typeof getHealthScoreHistory === "function") {
-        const history = await getHealthScoreHistory().catch(() => []);
-        setHealthHistory(Array.isArray(history) ? history : []);
-      }
-    } catch {
-      // Fallback to local calculation if backend is unavailable
+  async function loadMonthAnalytics(month) {
+    if (!MONTH_REGEX.test(month || "")) return;
+
+    if (monthAbortRef.current) {
+      monthAbortRef.current.abort();
     }
+    const controller = new AbortController();
+    monthAbortRef.current = controller;
+    const seq = ++monthRequestSeqRef.current;
+
+    setMonthAnalyticsLoading(true);
+    setBudgetPacingLoading(true);
+    setApiHealthScore(null);
+    setBudgetPacingData(null);
+
+    try {
+      const [score, history, pacingRes, budgetsRes] = await Promise.all([
+        getHealthScore(month, { signal: controller.signal }).catch((err) => {
+          if (err?.name === "AbortError") throw err;
+          return undefined;
+        }),
+        typeof getHealthScoreHistory === "function"
+          ? getHealthScoreHistory({ signal: controller.signal }).catch((err) => {
+              if (err?.name === "AbortError") throw err;
+              return [];
+            })
+          : Promise.resolve([]),
+        getBudgetPacing(month, { signal: controller.signal }).catch((err) => {
+          if (err?.name === "AbortError") throw err;
+          return null;
+        }),
+        getBudgets({ signal: controller.signal }).catch((err) => {
+          if (err?.name === "AbortError") throw err;
+          return [];
+        }),
+      ]);
+
+      if (seq !== monthRequestSeqRef.current || controller.signal.aborted) {
+        return;
+      }
+
+      setApiHealthScore(score === undefined ? null : score);
+      setHealthHistory(Array.isArray(history) ? history : []);
+      setBudgetPacingData(pacingRes);
+      setBudgetsList(budgetsRes || []);
+    } catch (err) {
+      if (err?.name === "AbortError" || seq !== monthRequestSeqRef.current) {
+        return;
+      }
+    } finally {
+      if (seq === monthRequestSeqRef.current) {
+        setMonthAnalyticsLoading(false);
+        setBudgetPacingLoading(false);
+      }
+    }
+  }
+
+  async function handleMonthChange(newMonth) {
+    const trimmed = typeof newMonth === "string" ? newMonth.trim() : "";
+    if (!MONTH_REGEX.test(trimmed)) {
+      return;
+    }
+    setSelectedMonth(trimmed);
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.set("month", trimmed);
+        return next;
+      },
+      { replace: true }
+    );
+    setFilters((current) => ({
+      ...current,
+      startDate: "",
+      endDate: "",
+    }));
+    await loadMonthAnalytics(trimmed);
   }
 
   async function handleLoadDemo() {
@@ -182,10 +301,11 @@ function Dashboard() {
   }
 
   async function handleDownloadReport() {
+    if (!selectedMonth || !hasMonthTransactions) return;
     setActionError("");
     setReportLoading(true);
     try {
-      await downloadMonthlyReport(reportMonth);
+      await downloadMonthlyReport(selectedMonth);
     } catch (err) {
       setActionError(err.message || "Could not download monthly report.");
     } finally {
@@ -205,31 +325,19 @@ function Dashboard() {
     }
   }
 
-  async function loadBudgetPacing() {
-    try {
-      setBudgetPacingLoading(true);
-      const [pacingRes, budgetsRes] = await Promise.all([
-        getBudgetPacing().catch(() => null),
-        getBudgets().catch(() => []),
-      ]);
-      setBudgetPacingData(pacingRes);
-      setBudgetsList(budgetsRes || []);
-    } catch (err) {
-      console.warn("Failed to load budget pacing:", err.message);
-    } finally {
-      setBudgetPacingLoading(false);
-    }
-  }
-
   async function handleSaveBudget(category, monthlyLimit) {
     await saveBudget(category, monthlyLimit);
-    await loadBudgetPacing();
+    if (selectedMonth) {
+      await loadMonthAnalytics(selectedMonth);
+    }
     setIsBudgetModalOpen(false);
   }
 
   async function handleDeleteBudget(id) {
     await deleteBudget(id);
-    await loadBudgetPacing();
+    if (selectedMonth) {
+      await loadMonthAnalytics(selectedMonth);
+    }
   }
 
   function handleFilterChange(name, value) {
@@ -249,19 +357,35 @@ function Dashboard() {
     });
   }
 
-  const filteredTransactions = filterTransactions(transactions, filters);
+  const monthPrefix = selectedMonth ? `${selectedMonth}-` : "";
+  const monthScopedTransactions = selectedMonth
+    ? transactions.filter(
+        (tx) => typeof tx.date === "string" && tx.date.startsWith(monthPrefix)
+      )
+    : [];
+
+  const filteredTransactions = filterTransactions(monthScopedTransactions, filters);
 
   const summary = calculateFinancialSummary(filteredTransactions);
 
   const categoryBreakdown =
     getCategoryExpenseBreakdown(filteredTransactions);
 
-  const categories = getUniqueCategories(transactions);
+  const categories = getUniqueCategories(monthScopedTransactions);
+  const { minDate, maxDate } = getMonthBounds(selectedMonth);
 
   const hasTransactions = transactions.length > 0;
+  const hasMonthTransactions = Boolean(selectedMonth) && monthScopedTransactions.length > 0;
   const hasDemoData = transactions.some((tx) => Boolean(tx.isDemo));
   const hasHealthData =
-    hasTransactions && apiHealthScore?.hasData !== false;
+    hasTransactions &&
+    hasMonthTransactions &&
+    !monthAnalyticsLoading &&
+    apiHealthScore?.hasData !== false;
+
+  const selectedMonthDisplay = selectedMonth
+    ? formatMonthLabel(selectedMonth, "long")
+    : "";
 
   const financialHealth = hasHealthData
     ? apiHealthScore ||
@@ -274,10 +398,34 @@ function Dashboard() {
     Promise.resolve().then(() => {
       loadTransactions();
     });
+    return () => {
+      if (monthAbortRef.current) {
+        monthAbortRef.current.abort();
+      }
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const { totalIncome, totalExpenses, netSavings, savingsRate } = summary;
+  useEffect(() => {
+    if (!MONTH_REGEX.test(urlMonthParam) || urlMonthParam === selectedMonth) {
+      return;
+    }
+    let cancelled = false;
+    Promise.resolve().then(() => {
+      if (cancelled) return;
+      setSelectedMonth(urlMonthParam);
+      setFilters((current) => ({ ...current, startDate: "", endDate: "" }));
+      if (transactions.length > 0) {
+        loadMonthAnalytics(urlMonthParam);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [urlMonthParam]);
+
+  const { totalIncome, totalExpenses, totalDebt, netSavings, savingsRate } = summary;
 
   const formatCurrency = (amount) =>
     new Intl.NumberFormat("en-IN", {
@@ -286,36 +434,81 @@ function Dashboard() {
       maximumFractionDigits: 2,
     }).format(amount);
 
-  const dashboardStats = [
-    {
-      label: "TOTAL INCOME",
-      value: formatCurrency(totalIncome),
-      note: "Based on recorded transactions",
-      icon: "↗",
-      tone: "green",
-    },
-    {
-      label: "TOTAL EXPENSES",
-      value: formatCurrency(totalExpenses),
-      note: "Based on recorded transactions",
-      icon: "↘",
-      tone: "red",
-    },
-    {
-      label: "NET SAVINGS",
-      value: formatCurrency(netSavings),
-      note: "Income minus expenses",
-      icon: "₹",
-      tone: "blue",
-    },
-    {
-      label: "SAVINGS RATE",
-      value: `${savingsRate.toFixed(2)}%`,
-      note: "Savings as a percentage of income",
-      icon: "%",
-      tone: "purple",
-    },
-  ];
+  const dashboardStats = hasMonthTransactions
+    ? [
+        {
+          label: "TOTAL INCOME",
+          value: formatCurrency(totalIncome),
+          note: `Recorded income (${selectedMonthDisplay})`,
+          icon: "↗",
+          tone: "green",
+        },
+        {
+          label: "TOTAL EXPENSES",
+          value: formatCurrency(totalExpenses),
+          note: `Recorded expenses (${selectedMonthDisplay})`,
+          icon: "↘",
+          tone: "red",
+        },
+        ...(totalDebt > 0
+          ? [
+              {
+                label: "DEBT PAYMENTS",
+                value: formatCurrency(totalDebt),
+                note: `Debt & EMI payments (${selectedMonthDisplay})`,
+                icon: "🏛",
+                tone: "red",
+              },
+            ]
+          : []),
+        {
+          label: "NET SAVINGS",
+          value: formatCurrency(netSavings),
+          note: `Income minus expenses and debt payments (${selectedMonthDisplay})`,
+          icon: "₹",
+          tone: "blue",
+        },
+        {
+          label: "SAVINGS RATE",
+          value: savingsRate === null ? "N/A" : `${savingsRate.toFixed(2)}%`,
+          note:
+            savingsRate === null
+              ? `Requires recorded income (${selectedMonthDisplay})`
+              : `Savings as a percentage of income (${selectedMonthDisplay})`,
+          icon: "%",
+          tone: "purple",
+        },
+      ]
+    : [
+        {
+          label: "TOTAL INCOME",
+          value: "-",
+          note: `No data for ${selectedMonthDisplay}`,
+          icon: "↗",
+          tone: "green",
+        },
+        {
+          label: "TOTAL EXPENSES",
+          value: "-",
+          note: `No data for ${selectedMonthDisplay}`,
+          icon: "↘",
+          tone: "red",
+        },
+        {
+          label: "NET SAVINGS",
+          value: "-",
+          note: `No data for ${selectedMonthDisplay}`,
+          icon: "₹",
+          tone: "blue",
+        },
+        {
+          label: "SAVINGS RATE",
+          value: "N/A",
+          note: `No data for ${selectedMonthDisplay}`,
+          icon: "%",
+          tone: "purple",
+        },
+      ];
 
   function startEditing(transaction) {
     setActionError("");
@@ -403,13 +596,15 @@ function Dashboard() {
             </div>
 
             <div style={{ display: "flex", gap: "10px", alignItems: "center", flexWrap: "wrap" }}>
-              {hasTransactions && (
+              {hasTransactions && selectedMonth && (
                 <>
                   <input
                     type="month"
-                    aria-label="Report month"
-                    value={reportMonth}
-                    onChange={(e) => setReportMonth(e.target.value)}
+                    aria-label="Select month"
+                    value={selectedMonth}
+                    onChange={(e) => handleMonthChange(e.target.value)}
+                    placeholder="YYYY-MM"
+                    pattern="\d{4}-(0[1-9]|1[0-2])"
                     className="no-print"
                     style={{ padding: "6px 10px", borderRadius: "6px", border: "1px solid #2d3d54", background: "#0e1727", color: "#e2e8f0" }}
                   />
@@ -417,8 +612,12 @@ function Dashboard() {
                     type="button"
                     className="secondary-btn no-print"
                     onClick={handleDownloadReport}
-                    disabled={reportLoading}
-                    title="Download server-generated PDF monthly report"
+                    disabled={reportLoading || !hasMonthTransactions}
+                    title={
+                      !hasMonthTransactions
+                        ? `No data to report for ${selectedMonthDisplay}`
+                        : `Download PDF report for ${selectedMonthDisplay}`
+                    }
                   >
                     {reportLoading ? "Generating PDF..." : "Download report"}
                   </button>
@@ -462,19 +661,23 @@ function Dashboard() {
             </EmptyState>
           )}
 
-          {hasTransactions && (
+          {hasTransactions && Boolean(selectedMonth) && (
             <>
-              <TransactionFilters
-                search={filters.search}
-                type={filters.type}
-                category={filters.category}
-                startDate={filters.startDate}
-                endDate={filters.endDate}
-                categories={categories}
-                onChange={handleFilterChange}
-                onClear={clearFilters}
-                dateError={dateError}
-              />
+              {hasMonthTransactions && (
+                <TransactionFilters
+                  search={filters.search}
+                  type={filters.type}
+                  category={filters.category}
+                  startDate={filters.startDate}
+                  endDate={filters.endDate}
+                  minDate={minDate}
+                  maxDate={maxDate}
+                  categories={categories}
+                  onChange={handleFilterChange}
+                  onClear={clearFilters}
+                  dateError={dateError}
+                />
+              )}
 
               <div className="stats-grid">
                 {dashboardStats.map((stat) => (
@@ -482,45 +685,65 @@ function Dashboard() {
                 ))}
               </div>
 
-              {financialHealth && <FinancialHealthCard result={financialHealth} />}
-
-              {hasHealthData && <HealthScoreTrendCard history={healthHistory} />}
-
-              <section className="panel chart-panel">
-                <div className="panel-heading">
-                  <div>
-                    <h3>Income vs. expenses</h3>
-                    <p className="muted">
-                      Summary of your recorded transactions
+              {!hasMonthTransactions ? (
+                <EmptyState
+                  icon="📭"
+                  title={`No transactions for ${selectedMonthDisplay}`}
+                  description={`No transactions recorded for ${selectedMonthDisplay}. Pick another month or upload a CSV that includes this month.`}
+                  actionLabel="Upload CSV"
+                  actionHref="/upload"
+                />
+              ) : (
+                <>
+                  {monthAnalyticsLoading && (
+                    <p className="muted" role="status">
+                      Loading {selectedMonthDisplay} score &amp; budget pacing...
                     </p>
-                  </div>
-                </div>
+                  )}
 
-                <ExpenseChart transactions={filteredTransactions} />
-              </section>
+                  {financialHealth && <FinancialHealthCard result={financialHealth} />}
 
-              <CategoryExpenseChart data={categoryBreakdown} />
+                  {hasHealthData && <HealthScoreTrendCard history={healthHistory} />}
 
-              <BudgetPacingCard
-                data={budgetPacingData}
-                loading={budgetPacingLoading}
-                onOpenBudgetModal={() => setIsBudgetModalOpen(true)}
-              />
+                  <section className="panel chart-panel">
+                    <div className="panel-heading">
+                      <div>
+                        <h3>Income vs. expenses</h3>
+                        <p className="muted">
+                          Summary of your recorded transactions ({selectedMonthDisplay})
+                        </p>
+                      </div>
+                    </div>
 
-              <SubscriptionsCard
-                data={subscriptionsData}
-                loading={subscriptionsLoading}
-              />
+                    <ExpenseChart transactions={filteredTransactions} />
+                  </section>
+
+                  <CategoryExpenseChart data={categoryBreakdown} />
+
+                  {!monthAnalyticsLoading && (
+                    <BudgetPacingCard
+                      data={budgetPacingData}
+                      loading={budgetPacingLoading}
+                      onOpenBudgetModal={() => setIsBudgetModalOpen(true)}
+                    />
+                  )}
+
+                  <SubscriptionsCard
+                    data={subscriptionsData}
+                    loading={subscriptionsLoading}
+                  />
+                </>
+              )}
             </>
           )}
 
           <AddTransactionForm onTransactionAdded={loadTransactions} />
 
-          {hasTransactions && (
+          {hasTransactions && Boolean(selectedMonth) && (
             <section className="transactions-section">
               <h2>Recent Transactions</h2>
               <p className="muted">
-                Showing {filteredTransactions.length} of {transactions.length} transactions
+                Showing {filteredTransactions.length} of {monthScopedTransactions.length} transactions for {selectedMonthDisplay}
               </p>
 
               {transactionsLoading && <p>Loading transactions...</p>}
@@ -533,6 +756,15 @@ function Dashboard() {
 
               {!transactionsLoading &&
                 !transactionsError &&
+                !hasMonthTransactions && (
+                  <p className="muted">
+                    No transactions recorded for {selectedMonthDisplay}. Pick another month or upload a CSV that includes this month.
+                  </p>
+                )}
+
+              {!transactionsLoading &&
+                !transactionsError &&
+                hasMonthTransactions &&
                 filteredTransactions.length === 0 && (
                   <EmptyState
                     icon="🔍"
